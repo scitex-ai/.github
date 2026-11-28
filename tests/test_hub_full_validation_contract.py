@@ -42,6 +42,9 @@ ROWS = {
     ),
 }
 HOSTED_ONLY = {"test-summary"}
+# Declared seam: the job-owned HOME step (scripts/job-home.sh) is added ahead
+# of checkout and is reversed by its exact `uses` before comparing bodies.
+JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home@main"
 DEV_SOURCE_PREAMBLE = (
     "set --\n"
     "if [ -f requirements-dev-source.txt ]; then\n"
@@ -81,6 +84,7 @@ def restored_jobs(original, candidate, name):
         else:
             job.pop("needs", None)
         job["runs-on"] = old["runs-on"]
+        job["steps"] = [s for s in job["steps"] if s.get("uses") != JOB_HOME_ACTION]
         if key in HOSTED_ONLY:
             job["steps"].pop(1)
         else:
