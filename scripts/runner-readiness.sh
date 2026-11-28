@@ -54,11 +54,11 @@ for tool in git curl tar bash python3; do
 done
 
 # 3. Label-dependent capabilities.
-if has_label scitex-docker; then
+if has_label scitex-docker || has_label docker; then
   if command -v docker >/dev/null 2>&1 && id -nG | tr ' ' '\n' | grep -qx docker; then
-    pass "docker binary + docker group (label scitex-docker)"
+    pass "docker binary + docker group (label scitex-docker or docker)"
   else
-    fail "label scitex-docker requires the docker binary and docker group membership"
+    fail "labels scitex-docker and docker require the docker binary and docker group membership"
   fi
 fi
 if has_label scitex-ci || has_label scitex-sif; then

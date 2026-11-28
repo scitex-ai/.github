@@ -161,6 +161,7 @@ def test_admission_has_no_checkout_credential_or_self_hosted_authority():
         "PR_AUTHOR_ID": "${{ github.event.pull_request.user.id }}",
         "HEAD_REPOSITORY": "${{ github.event.pull_request.head.repo.full_name }}",
         "REQUESTED_RUNS_ON": "${{ inputs.runs_on }}",
+        "REQUIRED_LABELS": "${{ inputs.require_labels }}",
     }
 
 
@@ -169,3 +170,48 @@ def test_native_definitions_keep_all_nested_workflows_at_the_selected_revision()
     mutable = [job["uses"] for workflow in workflows for job in workflow["jobs"].values()
                if "uses" in job and not job["uses"].startswith("./.github/workflows/")]
     assert mutable == []
+
+
+def test_required_docker_capability_is_appended_to_a_native_destination(tmp_path):
+    # Arrange
+    changes = {"REQUIRED_LABELS": '["docker"]'}
+    # Act
+    result = execute(tmp_path, **changes)
+    # Assert
+    assert result["runs_on"] == {"group": "Organization", "labels": json.loads(NATIVE) + ["docker"]}
+
+
+def test_required_capability_leaves_a_hosted_destination_unchanged(tmp_path):
+    # Arrange
+    changes = {"REQUIRED_LABELS": '["docker"]', "REQUESTED_RUNS_ON": '["ubuntu-latest"]'}
+    # Act
+    result = execute(tmp_path, **changes)
+    # Assert
+    assert result["runs_on"] == ["ubuntu-latest"]
+
+
+def test_unknown_required_capability_fails_closed_to_hosted(tmp_path):
+    # Arrange
+    changes = {"REQUIRED_LABELS": '["gpu"]'}
+    # Act
+    result = execute(tmp_path, **changes)
+    # Assert
+    assert (result["runs_on"], result["reason"]) == (["ubuntu-latest"], "undeclared-capability")
+
+
+def test_empty_requirement_keeps_the_existing_native_destination(tmp_path):
+    # Arrange
+    changes = {"REQUIRED_LABELS": "[]"}
+    # Act
+    result = execute(tmp_path, **changes)
+    # Assert
+    assert result["runs_on"] == {"group": "Organization", "labels": json.loads(NATIVE)}
+
+
+def test_pytest_matrix_requires_docker_exactly_when_postgres_is_requested():
+    # Arrange
+    wf = yaml.safe_load((ROOT / ".github/workflows/pytest-matrix.yml").read_text())
+    # Act
+    requirement = wf["jobs"]["runner-admission"]["with"]["require_labels"]
+    # Assert
+    assert requirement == "${{ inputs.postgres && '[\"docker\"]' || '[]' }}"

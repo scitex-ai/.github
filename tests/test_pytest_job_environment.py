@@ -77,6 +77,9 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     # this digest keeps covering only the job-owned-environment change.
     events["workflow_call"]["inputs"].pop("timeout_minutes")
     workflow["jobs"]["pytest-matrix"]["timeout-minutes"] = 30
+    # The later postgres->docker capability requirement (#146) is a
+    # declared seam on the admission call; revert it the same way.
+    workflow["jobs"]["runner-admission"]["with"].pop("require_labels")
     steps = workflow["jobs"]["pytest-matrix"]["steps"]
     stage = next(s for s in steps if s.get("name") == STEP)
     # Act
