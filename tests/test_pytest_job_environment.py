@@ -77,6 +77,12 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     # this digest keeps covering only the job-owned-environment change.
     events["workflow_call"]["inputs"].pop("timeout_minutes")
     workflow["jobs"]["pytest-matrix"]["timeout-minutes"] = 30
+    # The later docker-capability routing (#146) is reverted the same way:
+    # drop the hosted pytest-route job and restore the direct admission read.
+    workflow["jobs"].pop("pytest-route")
+    workflow["jobs"]["pytest-matrix"]["needs"] = ["runner-admission"]
+    workflow["jobs"]["pytest-matrix"]["runs-on"] = workflow["jobs"]["pytest-matrix"]["runs-on"].replace(
+        "needs.pytest-route.outputs.runs_on", "needs.runner-admission.outputs.runs_on")
     steps = workflow["jobs"]["pytest-matrix"]["steps"]
     stage = next(s for s in steps if s.get("name") == STEP)
     # Act

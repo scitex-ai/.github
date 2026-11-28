@@ -270,8 +270,43 @@ jobs:
     with:
       runs_on: ${{ inputs.runs_on }}
 
-  pytest-matrix:
+  # CAPABILITY ROUTING (scitex-ai/.github#146). A postgres service container
+  # needs a docker daemon on the host, but admission selects only the pool
+  # (e.g. scitex-org-cpu), so a docker-less host such as compute-01 received
+  # postgres jobs and failed at "Initialize containers". This hosted job takes
+  # admission's verdict unchanged and, only when `postgres: true` AND the
+  # destination is native, appends the `docker` capability label (granted only
+  # to runners whose host passes runner-readiness for docker; see
+  # docs/runner-readiness.md). Hosted destinations pass through untouched.
+  # runner-admission.yml itself stays byte-frozen.
+  pytest-route:
     needs: [runner-admission]
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    outputs:
+      runs_on: ${{ steps.route.outputs.runs_on }}
+    steps:
+      - id: route
+        name: Require the docker capability for postgres service jobs
+        env:
+          ADMITTED_RUNS_ON: ${{ needs.runner-admission.outputs.runs_on }}
+          NEEDS_DOCKER: ${{ inputs.postgres }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const admitted = JSON.parse(process.env.ADMITTED_RUNS_ON);
+          let routed = admitted;
+          if (process.env.NEEDS_DOCKER === 'true' && admitted && !Array.isArray(admitted)
+              && Array.isArray(admitted.labels) && admitted.labels.includes('self-hosted')
+              && !admitted.labels.includes('docker')) {
+            routed = {...admitted, labels: [...admitted.labels, 'docker']};
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `runs_on=${JSON.stringify(routed)}\n`);
+          NODE
+
+  pytest-matrix:
+    needs: [runner-admission, pytest-route]
     # This name is the SECOND half of the required status check. The full context
     # a caller emits is "pytest-matrix / pytest-matrix-on-ubuntu-py3.11" (given the
     # mandated caller job id above). Renaming this breaks branch protection in
@@ -288,7 +323,7 @@ jobs:
     runs-on: >-
       ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
           && fromJSON('["ubuntu-latest"]')
-          || fromJSON(needs.runner-admission.outputs.runs_on) }}
+          || fromJSON(needs.pytest-route.outputs.runs_on) }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     strategy:
       fail-fast: false

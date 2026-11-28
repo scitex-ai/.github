@@ -32,6 +32,35 @@ passes. Paste the full output into the provisioning card.
 | `CI_SCRATCH_ROOT`, if set, is an absolute, writable, non-symlink directory | The SIF drivers' shared uv cache falls back to a cold cache for every leg. |
 | The runner's `systemd --user` unit starts it with `/usr/bin/env -i …` | Jobs inherit the user manager's whole environment. Leak incident: 2026-11-17. |
 
+## Capability label `docker`
+
+`docker` is a **capability** label, not a pool label. A runner gets it only
+when its host has a working docker daemon that the runner account can use: the
+`docker` binary, membership in the `docker` group, and `docker info` answering.
+This check passes for any runner labelled `docker` (or `scitex-docker`).
+
+Jobs that need a docker daemon on the host require the label through runner
+admission's `require_labels` input. `pytest-matrix` does this automatically when
+it is called with `postgres: true`, because its postgres service container needs
+docker. A docker-less host therefore never receives such a job, whatever pool
+labels (`scitex-org-cpu`, …) it carries. Before this change, compute-01's runners
+received postgres jobs and failed at "Initialize containers" with
+`docker: command not found` (scitex-ai/.github#146).
+
+| Host | docker | `docker` label |
+|---|---|---|
+| scitex-compute-01 | no | no (out of the org pool until docker is installed) |
+| scitex-compute-02 | yes (29.x) | yes |
+| scitex-compute-03 | yes (29.1.3, root `/scratch/docker`) | yes |
+| scitex-compute-04 | yes (29.1.3, root `/scratch/docker`) | yes on its org runners (982, 1059) |
+
+Grant or remove it with the API, which is reversible:
+
+```bash
+gh api -X POST   orgs/scitex-ai/actions/runners/<id>/labels -f 'labels[]=docker'
+gh api -X DELETE orgs/scitex-ai/actions/runners/<id>/labels/docker
+```
+
 ## Jobs never use the runner account's HOME
 
 Org runners run as a real user account, so the runner process's `HOME` is

@@ -133,7 +133,14 @@ def test_every_native_capable_body_depends_on_same_revision_hosted_admission(fil
         if isinstance(needs, str):
             needs = [needs]
         assert "runner-admission" in needs, name
-        assert "needs.runner-admission.outputs.runs_on" in str(job["runs-on"]), name
+        # Declared derivation (scitex-ai/.github#146): pytest-matrix runs where
+        # its hosted `pytest-route` job points. That job reads ONLY admission's
+        # verdict and can only append the `docker` capability label (narrowing
+        # the runner set, never widening it); tests/test_pytest_docker_route.py.
+        source = ("needs.pytest-route.outputs.runs_on"
+                  if (filename, name) == ("pytest-matrix.yml", "pytest-matrix")
+                  else "needs.runner-admission.outputs.runs_on")
+        assert source in str(job["runs-on"]), name
         steps = job["steps"]
         backstop = next(i for i, s in enumerate(steps) if s.get("name") in {
             "Require confirmed organization membership on native runners",
