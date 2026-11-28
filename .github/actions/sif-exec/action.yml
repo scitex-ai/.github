@@ -1,0 +1,31 @@
+name: Run a leaf script inside the verified CI SIF
+description: >-
+  Shared, host-agnostic outer driver for self-hosted SIF jobs. Resolves
+  apptainer (SCITEX_CI_APPTAINER when executable, else PATH), verifies the
+  SIF against SCITEX_CI_SIF_SHA256, stages job-owned scratch under
+  runner.temp, then runs the caller's .github/ci/<inner> inside the SIF.
+  Replaces each leaf's vendored .github/ci/exec-in-sif.sh.
+inputs:
+  inner:
+    description: Inner script name, relative to the caller's .github/ci/ (e.g. run-in-sif.sh).
+    required: true
+  args:
+    description: Space-separated arguments for the inner script (e.g. the Python version).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Run .github/ci/${{ inputs.inner }} in the CI SIF
+      shell: bash
+      env:
+        SIF_EXEC_INNER: ${{ inputs.inner }}
+        SIF_EXEC_ARGS: ${{ inputs.args }}
+      run: |
+        set -euo pipefail
+        case "$SIF_EXEC_INNER" in
+          ''|*/*|.*) echo "::error::inner must be a plain script name under .github/ci/: '$SIF_EXEC_INNER'"; exit 1 ;;
+        esac
+        [ -f ".github/ci/$SIF_EXEC_INNER" ] || { echo "::error::missing .github/ci/$SIF_EXEC_INNER in the checkout"; exit 1; }
+        read -r -a sif_exec_argv <<< "$SIF_EXEC_ARGS"
+        bash "${{ github.action_path }}/../../../scripts/exec-in-sif.sh" "$SIF_EXEC_INNER" "${sif_exec_argv[@]}"
