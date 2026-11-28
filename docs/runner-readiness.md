@@ -1,0 +1,47 @@
+# Self-hosted runner readiness
+
+A self-hosted runner must pass `scripts/runner-readiness.sh` **before** it is
+given organization labels (`scitex-org-cpu`, `scitex-docker`, `scitex-ci`, …)
+or moved into the `Organization` runner group. The check is read-only: it
+reports what is missing and fixes nothing.
+
+Run it on the host, as the runner account, against every runner directory on
+that host, with the labels the runners will carry:
+
+```bash
+bash scripts/runner-readiness.sh \
+  --labels self-hosted,Linux,X64,scitex-org-cpu \
+  /scratch/<user>/runners/actions-runner-org-02 \
+  /scratch/<user>/runners/actions-runner-org-03
+```
+
+Output is one `PASS`/`FAIL` line per check, then `READY` or
+`NOT READY: N check(s) failed`. The exit status is 0 only when every check
+passes. Paste the full output into the provisioning card.
+
+## What it checks and why
+
+| Check | Failure it prevents |
+|---|---|
+| No dangling `~/.scitex/*` symlinks | 2026-11-28: three compute-01 runners joined the pool with 17 dangling links. An import-time `mkdir` under `~/.scitex/cloud` then failed every hub `cli-import-smoke` job that landed there. |
+| `git`, `curl`, `tar`, `bash`, `python3` on PATH | Jobs fail before any project code runs. |
+| `scitex-docker` label ⇒ `docker` binary and `docker` group | Container and service jobs fail at "Initialize containers". |
+| `scitex-ci`/`scitex-sif` label ⇒ `apptainer` | SIF lanes stop with "no apptainer on this runner". |
+| Free space on `/` and `/scratch` ≥ 20 GiB (`READINESS_MIN_FREE_GIB`) | Tool caches and job temp fill the disk in the middle of a run. |
+| `.env` sets `RUNNER_TOOL_CACHE` and `AGENT_TOOLSDIRECTORY` | Runners share one mutable tool cache, and `@actions/tool-cache` deletes trees that other jobs are reading (see `pytest-matrix.yml`). |
+| `CI_SCRATCH_ROOT`, if set, is an absolute, writable, non-symlink directory | The SIF drivers' shared uv cache falls back to a cold cache for every leg. |
+| The runner's `systemd --user` unit starts it with `/usr/bin/env -i …` | Jobs inherit the user manager's whole environment. Leak incident: 2026-11-17. |
+
+## Jobs never use the runner account's HOME
+
+Org runners run as a real user account, so the runner process's `HOME` is
+that account's home. Every native job therefore starts with the
+`.github/actions/job-home` step (scripts/job-home.sh), which does three things:
+
+- gives the job its own `HOME`, `XDG_*_HOME` and `SCITEX_DIR` under `runner.temp`;
+- points `UV_CACHE_DIR` and `PIP_CACHE_DIR` at the CI-owned cache root
+  (`CI_SCRATCH_ROOT`, else `<account home>/.cache/scitex-ci`);
+- fails the job if `HOME` still resolves to the account home.
+
+The readiness check covers what that step cannot: state that agents and tools
+on the host read directly, and the runner's service configuration.
