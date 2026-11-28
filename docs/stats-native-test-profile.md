@@ -1,14 +1,18 @@
 # Stats native test profile
 
-Stats admits only the complete test matrix on compute-03 with the qualified
-E846 image and Apptainer bytes. The three Python versions each passed 3,217
+Stats admits the complete test matrix and the 3.12 build (see "Build
+admission" below) on compute-03 with the qualified E846 image and Apptainer
+bytes. In the original test qualification, the three Python versions each passed 3,217
 tests with 19 skips using all/dev, 32 workers and coverage inside the original
 1,800-second, 64-GiB qualification scopes. The workflow keeps a 30-minute job
 limit. The owning leaf driver chooses its original host CPU worker count;
 the shared transport does not replace its dependency or test policies.
 
 The ten pinned leaf helpers match immutable public source at
-9eb22bd3a7a785bf561ab0b6add148d613415d29. The profile stages the qualified Dev
+2a1c6c1f5d0ace60679ff02d03f59ba26b72d113. Only `probe-statistics.py` changed
+from the originally qualified source 9eb22bd3a7a785bf561ab0b6add148d613415d29:
+it now checks the MCP tool `describe_data`, the name 1.1.0 introduced. With the
+old name, the `v1.1.0` tree failed its own fresh-wheel gate. The profile stages the qualified Dev
 owned-context resource at 4e14fe28571617ccf7b6fffd9cff0e15a7bfc38c. The resource
 stager is verified before execution. Leaf cleanup owns its application root;
 the shared caller removes only its separately recorded bootstrap files.
