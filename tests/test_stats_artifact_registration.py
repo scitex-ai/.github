@@ -89,10 +89,10 @@ def test_stats_registration_is_exact_repository_only(repository):
         RELEASE_REGISTRY.resolve(repository)
 
 
-def test_stats_artifact_ownership_cannot_admit_build_or_upload():
-    # Arrange: artifact ownership and test-only runtime admission are separate.
+def test_stats_artifact_ownership_cannot_admit_publication():
+    # Arrange: artifact ownership never grants the executor a publish operation.
     artifact_only = RELEASE_REGISTRY.resolve(RECORD["repository"])
     # Act: exercise the actual workflow router, without a test-helper override.
-    result = dispatch(repository=artifact_only.repository, operation="build")
+    result = dispatch(repository=artifact_only.repository, operation="publish")
     # Assert
     assert result == {"ok": False, "reason": "stats-release-operation-refused"}
