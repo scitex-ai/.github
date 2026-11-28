@@ -162,7 +162,7 @@ jobs:
               requireContract(repository === repositories[profile], profile + '-repository-refused');
               requireContract(['push', 'workflow_dispatch'].includes(eventName), profile + '-release-event-refused');
               requireContract(native === true, profile + '-release-membership-required');
-              requireContract(profile === 'stats' ? operation === 'test' : ['test', 'build'].includes(operation), profile + '-release-operation-refused');
+              requireContract(['test', 'build'].includes(operation), profile + '-release-operation-refused');
               requireContract(typeof sourceCommit === 'string' && sourceCommit.length === 40
                 && /^[a-f0-9]{40}$/.test(sourceCommit), profile + '-source-commit-refused');
               requireContract(typeof releaseTag === 'string' && releaseTag === releaseTag.trim()
@@ -303,7 +303,9 @@ jobs:
                 sourceCommit, releaseTag, registration, BROWSER_LEAF_SOURCES);
               return {...plan, runner: BROWSER_RUNNER};
             }
-            // Stats admits the qualified full test matrix only. Build and upload stay refused.
+            // Stats admits the qualified full test matrix and the 3.12 build. A build
+            // uploads only after the archive-identity proof and the fresh installed-wheel
+            // probe pass on the same bytes. Publication stays in the leaf's hosted job.
             const STATS_RUNNER = Object.freeze({group: 'Organization', labels: Object.freeze([
               'self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-compute-03'
             ])});
@@ -312,7 +314,7 @@ jobs:
             const STATS_LEAF_SOURCES = Object.freeze({
               ".github/ci/build-in-sif.sh": "41ee0f25d71c278a3cd63e374b40da5da7ed61000356e07124af63f44e3a8061",
               ".github/ci/exec-in-sif.sh": "d501a1999c7187604e97bb28b4bac7566e7cd0beeba34d8e84231d3f494131f8",
-              ".github/ci/probe-statistics.py": "913dae70d33325e7baedd3ef77c4e5320a6013522937b2889401f48a370acd98",
+              ".github/ci/probe-statistics.py": "b4fab7cd70ba00568946f9b34c60f176a3cf7af1659bcc93f6dcecbe26b895fe",
               ".github/ci/probe-wheel-in-sif.sh": "adec10bd70abf9bb02a79a252cbd4b5f70fb0fe7ad38be89df99719f62f208e6",
               ".github/ci/probe-wheel.py": "29e874cc45126051540b4f2566c77c94b7208b9902e8c2696ad426c9916aa246",
               ".github/ci/publish-in-sif.sh": "7b4cf2cab1d85104974e20899d28e03be23c80456a2981f2716c82342ec43027",
@@ -621,6 +623,29 @@ jobs:
           SCITEX_BROWSER_RELEASE_SOURCE_SHA: ${{ inputs.source_commit }}
           SCITEX_BROWSER_RELEASE_VERSION: ${{ inputs.release_tag }}
         run: bash .github/ci/exec-in-sif.sh probe-wheel-in-sif.sh 3.12
+      - name: Prove the Stats archive identity and its fresh installed wheel
+        # The registered release-identity helper checks the checkout, the tag
+        # version and every archive member against the source through the fixed
+        # central core. The probe then installs that wheel into a new environment
+        # inside the image. The proof is checked again over the same bytes.
+        if: inputs.operation == 'build' && fromJSON(needs.profile.outputs.plan).profile == 'stats'
+        env:
+          SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
+          SCITEX_CI_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).image.sha256 }}
+          SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
+          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(needs.profile.outputs.plan).runtime.sha256 }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          identity() {
+            /usr/bin/env -i PATH=/usr/bin:/bin HOME="$RUNNER_TEMP" LANG=C.UTF-8 \
+              /usr/bin/python3 -I .github/ci/release-identity.py "$1" \
+              --commit "$RELEASE_COMMIT" --version "$version" --dist dist
+          }
+          identity write-proof
+          bash .github/ci/exec-in-sif.sh probe-wheel-in-sif.sh 3.12 \
+            --dist dist --expected-version "$version"
+          identity verify-proof
       - name: Remove only the owned resource bootstrap files
         timeout-minutes: 1
         if: always() && steps.resources.outputs.owned != ''

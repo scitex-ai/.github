@@ -1,4 +1,4 @@
-"""Stats tests use qualified native inputs and cannot transfer release artifacts."""
+"""Stats tests use qualified native inputs; publication stays outside this executor."""
 import hashlib
 import json
 from pathlib import Path
@@ -28,7 +28,6 @@ def test_stats_plan_selects_complete_matrix_exact_runtime_closure_and_resource()
 
 
 @pytest.mark.parametrize(('changes', 'reason'), [
-    ({'operation': 'build'}, 'stats-release-operation-refused'),
     ({'operation': 'publish'}, 'stats-release-operation-refused'),
     ({'native': False}, 'stats-release-membership-required'),
     ({'event': 'pull_request'}, 'stats-release-event-refused'),
@@ -37,7 +36,7 @@ def test_stats_plan_selects_complete_matrix_exact_runtime_closure_and_resource()
     ({'registration': None}, 'stats-runtime-unregistered'),
     ({'registration': {}}, 'stats-runtime-unregistered'),
 ])
-def test_stats_refuses_unqualified_calls_and_every_artifact_operation(changes, reason):
+def test_stats_refuses_unqualified_calls_and_publication_operations(changes, reason):
     assert leaf.dispatch(repository=OWNER, **changes) == {'ok': False, 'reason': reason}
 
 
