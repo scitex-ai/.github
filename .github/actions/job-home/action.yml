@@ -1,0 +1,18 @@
+name: Job-owned HOME
+description: >-
+  On self-hosted runners, give the job its own HOME, XDG base directories and
+  SCITEX_DIR under runner.temp, then fail if HOME still resolves to the runner
+  account's real home. Caches stay warm through explicit, CI-owned cache dirs.
+runs:
+  using: composite
+  steps:
+    - name: Create a job-owned HOME under runner.temp
+      shell: bash
+      env:
+        JOB_HOME_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      run: bash "${{ github.action_path }}/../../../scripts/job-home.sh" setup
+    - name: Refuse a HOME that resolves to the runner account's home
+      shell: bash
+      env:
+        JOB_HOME_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      run: bash "${{ github.action_path }}/../../../scripts/job-home.sh" verify
