@@ -805,7 +805,11 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Per-leg timeout_minutes input successor (default 30 = prior
             # literal); input contract: test_pytest_timeout_input.py; prior
             # body pinned by test_pytest_job_environment.py.
-            "pytest-matrix.yml": "f667d6d74d58ca28aee26685dc96b9032ec2baa081933062bedf6e4f695d5b11",
+            # Docker-capability routing successor (#146): a hosted pytest-route
+            # job appends `docker` for postgres:true native runs; reverting it
+            # restores the prior body (test_pytest_job_environment.py) and the
+            # route itself is executed in test_pytest_docker_route.py.
+            "pytest-matrix.yml": "02630d35169f0478819c7a3261ab1fbde160381d13de3d5af3c870d94ae9e934",
             "quality-audit.yml": "f44a2e6b5c479c2975d1cedf66738fdbf402a74cf1d8e26340bb9895524e7b4a",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and
             # other jobs stay checked against frozen source by

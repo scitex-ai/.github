@@ -7,14 +7,6 @@ on:
         type: string
         required: false
         default: '["ubuntu-latest"]'
-      require_labels:
-        description: >-
-          JSON array of CAPABILITY labels appended to a native destination only
-          (hosted destinations are unchanged). `docker` = the host has a working
-          docker daemon for service/job containers; see docs/runner-readiness.md.
-        type: string
-        required: false
-        default: '[]'
     outputs:
       runs_on:
         value: ${{ jobs.admission.outputs.runs_on }}
@@ -47,7 +39,6 @@ jobs:
           PR_AUTHOR_ID: ${{ github.event.pull_request.user.id }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           REQUESTED_RUNS_ON: ${{ inputs.runs_on }}
-          REQUIRED_LABELS: ${{ inputs.require_labels }}
         run: |
           node <<'NODE'
           const fs = require('node:fs');
@@ -91,18 +82,8 @@ jobs:
             if (!Array.isArray(requested) || !requested.length || requested.length > 12 ||
                 requested.some(s => typeof s !== 'string' || s.length > 80)) return;
             const native = requested.includes('self-hosted');
-            // Capability labels a caller may require of a native host. Unknown
-            // or malformed requirements fail closed to hosted CI.
-            const capabilities = new Set(['docker']);
-            let required;
-            try { required = JSON.parse(env.REQUIRED_LABELS || '[]'); } catch { return; }
-            if (!Array.isArray(required) || required.some(s => !capabilities.has(s))) {
-              write(hosted, false, 'undeclared-capability');
-              return;
-            }
-            if (native) requested = [...requested, ...required.filter(s => !requested.includes(s))];
             const known = new Set(['self-hosted', 'Linux', 'X64', 'scitex-ci', 'scitex-org-cpu',
-              'scitex-local-cpu', 'scitex-docker', 'sac-control-plane', 'docker',
+              'scitex-local-cpu', 'scitex-docker', 'sac-control-plane',
               'scitex-compute-02', 'scitex-compute-03', 'scitex-compute-04']);
             if (native && (requested.some(s => !known.has(s)) ||
                 !requested.some(s => ['scitex-ci', 'scitex-org-cpu', 'scitex-local-cpu', 'scitex-docker'].includes(s)))) {
