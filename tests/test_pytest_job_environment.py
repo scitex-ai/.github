@@ -80,6 +80,9 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     # The later docker-capability routing (#146) is reverted the same way:
     # drop the hosted pytest-route job and restore the direct admission read.
     workflow["jobs"].pop("pytest-route")
+    # The hosted-split experiment (card ci-hosted-split-for-public-light-legs-
+    # 20261129) reads CI_LIGHT_RUNS_ON first; revert it to the caller input.
+    workflow["jobs"]["runner-admission"]["with"]["runs_on"] = "${{ inputs.runs_on }}"
     workflow["jobs"]["pytest-matrix"]["needs"] = ["runner-admission"]
     workflow["jobs"]["pytest-matrix"]["runs-on"] = workflow["jobs"]["pytest-matrix"]["runs-on"].replace(
         "needs.pytest-route.outputs.runs_on", "needs.runner-admission.outputs.runs_on")
