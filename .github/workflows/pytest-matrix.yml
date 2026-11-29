@@ -265,10 +265,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # HOSTED-SPLIT EXPERIMENT (card ci-hosted-split-for-public-light-legs-20261129).
+  # Org variable CI_LIGHT_RUNS_ON (e.g. '["ubuntu-latest"]') sends this light,
+  # secret-free leg to GitHub-hosted runners (free for public repos) ahead of
+  # the caller's runs_on. runner-admission is unchanged and still decides: a
+  # hosted request is honoured as hosted, anything malformed fails closed to
+  # hosted. REVERT: delete the org variable (gh variable delete CI_LIGHT_RUNS_ON
+  # --org scitex-ai) and every caller is back on its own runs_on.
   runner-admission:
     uses: ./.github/workflows/runner-admission.yml
     with:
-      runs_on: ${{ inputs.runs_on }}
+      runs_on: ${{ (!inputs.postgres && vars.CI_LIGHT_RUNS_ON) || inputs.runs_on }}
 
   # CAPABILITY ROUTING (scitex-ai/.github#146). A postgres service container
   # needs a docker daemon on the host, but admission selects only the pool

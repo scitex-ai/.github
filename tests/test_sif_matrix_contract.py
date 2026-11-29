@@ -809,8 +809,11 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # job appends `docker` for postgres:true native runs; reverting it
             # restores the prior body (test_pytest_job_environment.py) and the
             # route itself is executed in test_pytest_docker_route.py.
-            "pytest-matrix.yml": "02630d35169f0478819c7a3261ab1fbde160381d13de3d5af3c870d94ae9e934",
-            "quality-audit.yml": "f44a2e6b5c479c2975d1cedf66738fdbf402a74cf1d8e26340bb9895524e7b4a",
+            # Hosted-split experiment successor: light (non-postgres) runs read
+            # the CI_LIGHT_RUNS_ON org variable before the caller's runs_on.
+            "pytest-matrix.yml": "fdfd07a21407d2d0aea9293a83fb02775bd83db245c1a6be0cd2e3f1d5f425d4",
+            # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
+            "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and
             # other jobs stay checked against frozen source by
             # test_dev_docs_pr_publisher.py; the historical RTD byte pin remains
