@@ -134,3 +134,96 @@ def test_action_invokes_the_shared_driver():
     target = '"${{ github.action_path }}/../../../scripts/exec-in-sif.sh"'
     # Assert
     assert target in run
+
+
+def _stage_in_store(env, payload):
+    """Put a content-addressed image in the runner store under the fake HOME."""
+    digest = hashlib.sha256(payload).hexdigest()
+    store = Path(env["HOME"]) / ".scitex/dev/runtime/containers"
+    store.mkdir(parents=True, exist_ok=True)
+    image = store / f"ci-cpu-sha256-{digest}.sif"
+    image.write_bytes(payload)
+    return image, digest
+
+
+def test_absent_configured_sif_resolves_to_the_verified_store_copy(host, tmp_path):
+    # Arrange
+    env, checkout, record, _fake = host
+    image, digest = _stage_in_store(env, b"store image")
+    env = dict(
+        env,
+        SCITEX_CI_SIF=str(tmp_path / "no-such-dir/ci-cpu.sif"),
+        SCITEX_CI_SIF_SHA256=digest,
+    )
+    # Act
+    _run(env, checkout)
+    argv = record.read_text().splitlines()
+    # Assert
+    assert argv[-4] == str(image)
+
+
+def test_unset_configured_sif_resolves_to_the_verified_store_copy(host):
+    # Arrange
+    env, checkout, record, _fake = host
+    image, digest = _stage_in_store(env, b"store image")
+    env = dict(env, SCITEX_CI_SIF_SHA256=digest)
+    del env["SCITEX_CI_SIF"]
+    # Act
+    _run(env, checkout)
+    argv = record.read_text().splitlines()
+    # Assert
+    assert argv[-4] == str(image)
+
+
+def test_mismatched_configured_sif_resolves_to_the_pinned_store_copy(host):
+    # Arrange
+    env, checkout, record, _fake = host
+    image, digest = _stage_in_store(env, b"pinned image")
+    env = dict(env, SCITEX_CI_SIF_SHA256=digest)
+    # Act
+    _run(env, checkout)
+    argv = record.read_text().splitlines()
+    # Assert
+    assert argv[-4] == str(image)
+
+
+def test_tampered_store_copy_is_refused_and_never_executed(host, tmp_path):
+    # Arrange
+    env, checkout, record, _fake = host
+    digest = hashlib.sha256(b"pinned image").hexdigest()
+    store = Path(env["HOME"]) / ".scitex/dev/runtime/containers"
+    store.mkdir(parents=True)
+    (store / f"ci-cpu-sha256-{digest}.sif").write_bytes(b"tampered bytes")
+    env = dict(
+        env,
+        SCITEX_CI_SIF=str(tmp_path / "missing.sif"),
+        SCITEX_CI_SIF_SHA256=digest,
+    )
+    # Act
+    result = _run(env, checkout)
+    # Assert
+    assert (result.returncode, record.exists()) == (1, False)
+
+
+def test_unresolved_sif_error_names_every_path_tried(host, tmp_path):
+    # Arrange
+    env, checkout, _record, _fake = host
+    hint = tmp_path / "missing.sif"
+    env = dict(env, SCITEX_CI_SIF=str(hint), SCITEX_CI_SIF_SHA256="0" * 64)
+    store_copy = (
+        Path(env["HOME"]) / f".scitex/dev/runtime/containers/ci-cpu-sha256-{'0' * 64}.sif"
+    )
+    # Act
+    result = _run(env, checkout)
+    # Assert
+    assert f"{hint} (missing)" in result.stdout and f"{store_copy} (missing)" in result.stdout
+
+
+def test_malformed_digest_is_refused(host):
+    # Arrange
+    env, checkout, record, _fake = host
+    env = dict(env, SCITEX_CI_SIF_SHA256="../../etc/passwd")
+    # Act
+    result = _run(env, checkout)
+    # Assert
+    assert (result.returncode, record.exists()) == (1, False)

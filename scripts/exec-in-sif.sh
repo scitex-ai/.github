@@ -37,8 +37,11 @@
 #                         from PATH.
 #   RUNNER_TEMP           REQUIRED existing spacious job scratch parent
 #                         (configured by the runner, not a HOME fallback).
-#   SCITEX_CI_SIF         REQUIRED path to the CI SIF image
-#                         (e.g. ~/.scitex/dev/containers/ci-cpu.sif)
+#   SCITEX_CI_SIF_SHA256  REQUIRED sha256 of the CI SIF image (its identity)
+#   SCITEX_CI_SIF         OPTIONAL path hint for the CI SIF image; when absent
+#                         or unverified, the content-addressed copy
+#                         ~/.scitex/dev/runtime/containers/ci-cpu-sha256-<sha>.sif
+#                         is used instead (see "SIF resolution" below)
 #
 # Usage:
 #   bash .github/ci/exec-in-sif.sh run-in-sif.sh 3.12
@@ -61,9 +64,13 @@ export PATH="$HOME/.env-3.11/bin:$PATH"
 # the shell, so substitute a leading ~ with $HOME ourselves.
 APPTAINER_VAR="${SCITEX_CI_APPTAINER:-}"
 APPTAINER_VAR="${APPTAINER_VAR/#\~/$HOME}"
-SIF="${SCITEX_CI_SIF:?SCITEX_CI_SIF not set (repo Actions Variable)}"
-SIF="${SIF/#\~/$HOME}"
+SIF_CONFIGURED="${SCITEX_CI_SIF:-}"
+SIF_CONFIGURED="${SIF_CONFIGURED/#\~/$HOME}"
 SIF_SHA256="${SCITEX_CI_SIF_SHA256:?SCITEX_CI_SIF_SHA256 not set (repo Actions Variable)}"
+[[ "$SIF_SHA256" =~ ^[0-9a-f]{64}$ ]] || {
+    echo "::error::SCITEX_CI_SIF_SHA256 must be 64 lowercase hex digits: '$SIF_SHA256'"
+    exit 1
+}
 
 # Apptainer resolution, in order:
 #   1. SCITEX_CI_APPTAINER when it names an executable  (Spartan's shim)
@@ -80,16 +87,42 @@ else
     exit 1
 fi
 
-[ -f "$SIF" ] || {
-    echo "::error::CI SIF missing at $SIF — rebuild it: scitex-container apptainer build ci-cpu"
-    exit 1
-}
-
-ACTUAL_SIF_SHA256="$(sha256sum "$SIF" | awk '{print $1}')"
-if [ "$ACTUAL_SIF_SHA256" != "$SIF_SHA256" ]; then
-    echo "::error::CI SIF digest mismatch at $SIF: expected $SIF_SHA256, got $ACTUAL_SIF_SHA256. Synchronize the versioned image before accepting jobs; running an unverified image is forbidden."
+# SIF resolution. The digest is the image's identity; a path is only a hint.
+# Candidates, in order:
+#   1. SCITEX_CI_SIF, when set                         (the configured hint)
+#   2. $HOME/.scitex/dev/runtime/containers/ci-cpu-sha256-<digest>.sif
+#                                                      (the runner image store)
+# The first candidate whose bytes hash to SCITEX_CI_SIF_SHA256 is used. A host
+# that stages images only in the store (or a hint naming a directory that does
+# not exist on this host) therefore still runs the pinned image. When no
+# candidate verifies, the job fails naming every path tried and why; an
+# unverified image is never executed.
+SIF_STORE="$HOME/.scitex/dev/runtime/containers"
+SIF_CANDIDATES=()
+[ -z "$SIF_CONFIGURED" ] || SIF_CANDIDATES+=("$SIF_CONFIGURED")
+SIF_CANDIDATES+=("$SIF_STORE/ci-cpu-sha256-$SIF_SHA256.sif")
+SIF=""
+SIF_TRIED=()
+for candidate in "${SIF_CANDIDATES[@]}"; do
+    if [ ! -f "$candidate" ]; then
+        SIF_TRIED+=("$candidate (missing)")
+        continue
+    fi
+    candidate_sha256="$(sha256sum -- "$candidate" | awk '{print $1}')"
+    if [ "$candidate_sha256" = "$SIF_SHA256" ]; then
+        SIF="$candidate"
+        break
+    fi
+    SIF_TRIED+=("$candidate (digest mismatch: got $candidate_sha256)")
+done
+if [ -z "$SIF" ]; then
+    echo "::error::CI SIF digest mismatch or missing: no image verifies as sha256 $SIF_SHA256. Tried: ${SIF_TRIED[*]}. Stage ci-cpu-sha256-$SIF_SHA256.sif in $SIF_STORE (scitex-container apptainer build ci-cpu) before accepting jobs; running an unverified image is forbidden."
     exit 1
 fi
+if [ "${#SIF_TRIED[@]}" -gt 0 ]; then
+    echo "::notice::CI SIF resolved by digest to $SIF; skipped: ${SIF_TRIED[*]}"
+fi
+ACTUAL_SIF_SHA256="$SIF_SHA256"
 
 # Use a new directory under the runner's spacious job area. Neither root /tmp
 # nor HOME caches are acceptable implicit fallbacks. Refuse before execution if
