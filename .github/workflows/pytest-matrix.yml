@@ -836,10 +836,16 @@ jobs:
 
   pytest-aggregate:
     name: pytest aggregate gate
+    # Reads needs.pytest-matrix.result and nothing else: no checkout, no
+    # secret, no service. So it follows CI_LIGHT_RUNS_ON even for postgres
+    # callers, whose test legs stay on the pool; it should not wait for a pool
+    # slot to report a result. The membership step below stays as the backstop
+    # if the variable ever names self-hosted labels. REVERT: delete the org
+    # variable and this reads admission's destination again.
     runs-on: >-
       ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
           && fromJSON('["ubuntu-latest"]')
-          || fromJSON(needs.runner-admission.outputs.runs_on) }}
+          || fromJSON(vars.CI_LIGHT_RUNS_ON || needs.runner-admission.outputs.runs_on) }}
     needs: [pytest-matrix, runner-admission]
     if: always()
     steps:
