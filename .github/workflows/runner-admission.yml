@@ -84,7 +84,7 @@ jobs:
             const native = requested.includes('self-hosted');
             const known = new Set(['self-hosted', 'Linux', 'X64', 'scitex-ci', 'scitex-org-cpu',
               'scitex-local-cpu', 'scitex-docker', 'sac-control-plane',
-              'scitex-compute-02', 'scitex-compute-03', 'scitex-compute-04']);
+              'scitex-compute-01', 'scitex-compute-02', 'scitex-compute-03', 'scitex-compute-04']);
             if (native && (requested.some(s => !known.has(s)) ||
                 !requested.some(s => ['scitex-ci', 'scitex-org-cpu', 'scitex-local-cpu', 'scitex-docker'].includes(s)))) {
               write(hosted, false, 'undeclared-native-destination');

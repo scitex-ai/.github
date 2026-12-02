@@ -1,0 +1,81 @@
+{
+  "kind": "writer-native-runtime-qualification",
+  "profile": "writer",
+  "source_repository": "scitex-ai/scitex-writer",
+  "source_commit": "805bcfd3eac8ba9eb16299274b720e34087922c6",
+  "release_tag": "v2.49.0",
+  "host": "scitex-compute-01",
+  "runtime": {
+    "path": "/usr/bin/apptainer",
+    "version": "1.5.5",
+    "package": "apptainer 1.5.5-1~noble",
+    "sha256": "5dc04ef6490f8349a3b5db2a07a3447ac492320078e14b11eace14caa3230aba",
+    "bytes": 47822320,
+    "user_namespace": true,
+    "sif_mount": true
+  },
+  "image": {
+    "path": "/home/ywatanabe/.scitex/dev/runtime/containers/ci-cpu-sha256-e8461fc77a2218b5f7e2c475bd601dddaec97c6335bee459a1b0d4e0ca374d83.sif",
+    "sha256": "e8461fc77a2218b5f7e2c475bd601dddaec97c6335bee459a1b0d4e0ca374d83",
+    "bytes": 1381281792
+  },
+  "leaf_sources": {
+    ".github/ci/exec-in-sif.sh": "c07c3bb883b35c7260636f60cc718bad02fffb6bdea6ab5b9002f5e606eeec12",
+    ".github/ci/run-in-sif.sh": "94dece623dc6a4c90b22413ff2b9806ca7e72b6e29752c18a74bc0ab3fc0cabf",
+    ".github/ci/with-test-postgres.py": "14bff890c251ea5d2dca13e42e8290f9b37ed29b69159258f36aab24c9b82de2",
+    ".github/ci/writer_ci_postgres.py": "41269b47454d99baff3459ef830da9312c53716000b386fa92471957cb8bd2e9",
+    ".github/ci/build-in-sif.sh": "5c094b4280b4caeb3172449d3a45a440937ed42023add24e4de4f9b9ec97ba89",
+    ".github/ci/publish-in-sif.sh": "d7fd488c417a58c01b736072d2ec4da7c00c5475cbb6e5a2759992b3e13794a6",
+    ".github/ci/release-identity.py": "78356b2d918a8973c3492e2097212f0736c2da521cfb57bf458f29512ce0af05"
+  },
+  "test": {
+    "command": "bash .github/ci/exec-in-sif.sh run-in-sif.sh <version>",
+    "versions": [
+      {
+        "python": "3.11",
+        "interpreter": "3.11.17",
+        "summary": "3594 passed, 100 skipped, 1 xfailed",
+        "returncode": 0,
+        "seconds": 183.709,
+        "log_sha256": "bdf7adfb07be2c0433c87da54a50849f820df0658795dca7585617c70681c2f1"
+      },
+      {
+        "python": "3.12",
+        "interpreter": "3.12.15",
+        "summary": "3594 passed, 100 skipped, 1 xfailed",
+        "returncode": 0,
+        "seconds": 182.483,
+        "log_sha256": "e2b5afcef4b6918cf606d1045ef1299cd09d24e3dc578f0692343fdc45d1062e"
+      },
+      {
+        "python": "3.13",
+        "interpreter": "3.13.16",
+        "summary": "3594 passed, 100 skipped, 1 xfailed",
+        "returncode": 0,
+        "seconds": 176.774,
+        "log_sha256": "2e5e00f1c33763d60534b7bb001eafdba5053e8f53febc6e4d325e68b8eb233c"
+      }
+    ]
+  },
+  "build": {
+    "command": "bash .github/ci/exec-in-sif.sh build-in-sif.sh 3.12",
+    "returncode": 0,
+    "seconds": 16.322,
+    "log_sha256": "a4b7959ecd30dd4a31e2209f06a161983cbb9cbd949066b3772da009305a2b2e",
+    "wheel_import_check_passed": true,
+    "release_proof_sha256": "c9eb922b20fcbd510e19d6e74dbe27b44834446e9e7baa9f878474a14830f6b0",
+    "files": [
+      {
+        "name": "scitex_writer-2.49.0-py3-none-any.whl",
+        "bytes": 14438335,
+        "sha256": "f962c36316b8055cb8137996591d18090f12631f9c041b57664e645a014c8c40"
+      },
+      {
+        "name": "scitex_writer-2.49.0.tar.gz",
+        "bytes": 13804722,
+        "sha256": "9bc80ab20c87fb42757ef74ceb12a08e7ca44e14475e2a46f636770fb2fca4b3"
+      }
+    ]
+  },
+  "limits": "Measured outside Actions on scitex-compute-01 with the exact native driver commands and environment of leaf-release-sif.yml in a credential-free env -i, each leg on a clean checkout of the release commit; GITHUB_RUN_ID/ATTEMPT were local numeric stand-ins used only for scratch names and the build proof. Qualifies the writer profile on scitex-compute-01 only; other profiles and hosts are unchanged."
+}

@@ -46,7 +46,7 @@ def test_trusted_push_selects_restricted_company_group(tmp_path):
     assert r["runs_on"] == {"group": "Organization", "labels": json.loads(NATIVE)}
 
 
-@pytest.mark.parametrize("node", ["02", "03", "04"])
+@pytest.mark.parametrize("node", ["01", "02", "03", "04"])
 def test_trusted_actor_can_select_each_company_compute_node(tmp_path, node):
     requested = json.loads(NATIVE) + ["scitex-compute-" + node]
     result = execute(tmp_path, REQUESTED_RUNS_ON=json.dumps(requested))
