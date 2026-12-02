@@ -181,10 +181,18 @@ on:
         value: ${{ jobs.docs-sphinx.outputs.html_dir }}
 
 jobs:
+  # HOSTED-SPLIT (card ci-hosted-split-for-public-light-legs-20261129).
+  # Org variable CI_LIGHT_RUNS_ON (e.g. '["ubuntu-latest"]') sends the Sphinx
+  # build to GitHub-hosted runners ahead of the caller's runs_on. It uses no
+  # secret beyond the automatic GITHUB_TOKEN. runner-admission is unchanged
+  # and still decides: a hosted request is honoured as hosted, anything
+  # malformed fails closed to hosted. REVERT: delete the org variable (gh
+  # variable delete CI_LIGHT_RUNS_ON --org scitex-ai) and every caller is back
+  # on its own runs_on.
   runner-admission:
     uses: ./.github/workflows/runner-admission.yml
     with:
-      runs_on: ${{ inputs.runs_on }}
+      runs_on: ${{ vars.CI_LIGHT_RUNS_ON || inputs.runs_on }}
 
   docs-sphinx:
     if: ${{ !inputs.dev_original_commands }}

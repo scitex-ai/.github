@@ -793,7 +793,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             "auto-merge-to-develop.yml": "a28d9b92576590903290809643f21c93f680a6b2a1a8913d6c6e2fed89993de0",
             # Reviewed CLA successor: immutable-compare helper pin; unchanged signature policy.
             "cla.yml": "1b255348df16aebb5078f9d71fc549edeaa4e3082db6713235e56fd299192706",
-            "import-smoke.yml": "7d5e5cf74f6535c8a5e724ffee20679f76aff2354f0b9c213c38df48735550d0",
+            # Hosted-split experiment successor: the admission request reads
+            # CI_LIGHT_RUNS_ON first; reverting it restores the captured bytes
+            # (test_dev_original_docs_import_profile.py).
+            "import-smoke.yml": "c6042d656fe83a92b4d29bd0b1fd7c2b0268af90d543c6d16107a0f2530f6e7c",
             # Reviewed successor: same tag-bound normal merge; dated historical findings.
             "promote-develop-to-main-on-tag.yml": "01263b9fb92bb6305260eb8b530db692b09d2eb5e7a85145ec2f129fc881dbaa",
             # Successor: per-job PostgreSQL port and validated DSN handoff.
@@ -811,14 +814,17 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # route itself is executed in test_pytest_docker_route.py.
             # Hosted-split experiment successor: light (non-postgres) runs read
             # the CI_LIGHT_RUNS_ON org variable before the caller's runs_on.
-            "pytest-matrix.yml": "fdfd07a21407d2d0aea9293a83fb02775bd83db245c1a6be0cd2e3f1d5f425d4",
+            # The result-only pytest-aggregate gate reads it as well.
+            "pytest-matrix.yml": "5b9d86961abe6ce0904c4de289e5df3d52a0950ff12a2b22b1bdfb2b5a477fd8",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and
             # other jobs stay checked against frozen source by
             # test_dev_docs_pr_publisher.py; the historical RTD byte pin remains
             # verified in test_dev_original_docs_import_profile.py.
-            "rtd-sphinx-build.yml": "32deb1415753b5f2b65750c1c01772797efa174be330483ef4de3f93ee68ccf8",
+            # Hosted-split experiment successor: admission request reads
+            # CI_LIGHT_RUNS_ON first (test_dev_docs_pr_publisher.py reverts it).
+            "rtd-sphinx-build.yml": "d5ccca0c986d13d38996de07aac172182dd99154c10209113bf156e2db2ece33",
             "runner-admission.yml": "406b82aae0183da8bf35b3fcfa424f22231e3b132ba3e002f72e09c713828205",
         }
         # Act

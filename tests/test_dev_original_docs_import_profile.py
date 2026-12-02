@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+from _light_runs_on_successor import revert_light_admission, revert_light_text
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures/dev-original-docs-import-source.json"
@@ -33,7 +34,8 @@ def sources(name):
         row,
         yaml.safe_load(row["central"]["body"]),
         yaml.safe_load(row["dev"]["body"]),
-        yaml.safe_load((ROOT / ".github/workflows" / name).read_text()),
+        # CI_LIGHT_RUNS_ON successor reverted: it changes only the admission request.
+        revert_light_admission(yaml.safe_load((ROOT / ".github/workflows" / name).read_text())),
     )
 
 
@@ -45,7 +47,9 @@ class TestDevOriginalProfile(unittest.TestCase):
             candidate = fixture[name]["candidate"]
             body = candidate["body"].encode()
             if name == "import-smoke.yml":
-                self.assertEqual((ROOT / ".github/workflows" / name).read_bytes(), body)
+                # Byte-exact once the CI_LIGHT_RUNS_ON successor is reverted.
+                current = (ROOT / ".github/workflows" / name).read_text()
+                self.assertEqual(revert_light_text(current).encode(), body)
             observed.append(
                 (
                     body.decode() == candidate["body"],
