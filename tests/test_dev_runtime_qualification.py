@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-RECEIPT = ROOT / "docs/qualifications/dev-apptainer-1.5.5-20261126.json"
+RECEIPT = ROOT / "docs/qualifications/dev-apptainer-1.5.5-compute-01-20261203.json"
 SPEC = importlib.util.spec_from_file_location(
     "sif_dev_runtime_contract", ROOT / "tests/test_sif_matrix_contract.py"
 )
@@ -82,7 +82,7 @@ def test_dev_receipt_records_passing_suites_and_build():
         [("3.11", 0, True), ("3.12", 0, True), ("3.13", 0, True)],
         0,
         True,
-        "scitex-compute-02",
+        "scitex-compute-01",
     )
 
 

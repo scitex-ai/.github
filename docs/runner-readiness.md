@@ -49,7 +49,7 @@ received postgres jobs and failed at "Initialize containers" with
 
 | Host | docker | `docker` label |
 |---|---|---|
-| scitex-compute-01 | no | no (out of the org pool until docker is installed) |
+| scitex-compute-01 | no | no (in the org pool without docker since 2026-12-03, after a READY readiness run; docker jobs never route there) |
 | scitex-compute-02 | yes (29.x) | yes |
 | scitex-compute-03 | yes (29.1.3, root `/scratch/docker`) | yes |
 | scitex-compute-04 | yes (29.1.3, root `/scratch/docker`) | yes on its org runners (982, 1059) |

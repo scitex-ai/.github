@@ -114,7 +114,7 @@ def test_native_job_consumes_registered_selection_and_retains_existing_pool_fall
     assert ('fromJSON(needs.profile.outputs.plan).runner' in selection and '"group":"Organization","labels":["self-hosted","Linux","X64","scitex-org-cpu"]' in selection and '"ubuntu-latest"' in selection)
 
 
-WRITER_QUALIFICATION = ROOT / 'docs/qualifications/writer-apptainer-1.5.5-20261126.json'
+WRITER_QUALIFICATION = ROOT / 'docs/qualifications/writer-apptainer-1.5.5-compute-01-20261203.json'
 
 
 def test_writer_runner_scope_matches_its_runtime_qualification_host():

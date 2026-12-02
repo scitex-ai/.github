@@ -81,16 +81,16 @@ jobs:
               "sif_mount": true,
               "hosted_delivery_sha256": null
             });
-            // Writer qualified on compute-02 with Apptainer 1.5.5: all three full
+            // Writer qualified on compute-01 with Apptainer 1.5.5: all three full
             // suites and the 3.12 build (docs/qualifications/
-            // writer-apptainer-1.5.5-20261126.json; qualification_sha256 is its
-            // sha256). Other hosts keep their own Apptainer and are not admitted.
+            // writer-apptainer-1.5.5-compute-01-20261203.json; qualification_sha256 is its
+            // sha256). Other hosts are not admitted.
             const WRITER_RUNNER = Object.freeze({group: 'Organization', labels: Object.freeze([
-              'self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-compute-02'
+              'self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-compute-01'
             ])});
             const REGISTRATION =             {
               "image": CI_CPU_E846,
-              "runtime": {...APPTAINER_5DC0, qualification_sha256: "74389ff1d85a8e7b4e26e420c726e3d3bc3543445297e4fc396113d6bd0863fa"}
+              "runtime": {...APPTAINER_5DC0, qualification_sha256: "49ec1ce90c36ade3f74508d87a174bb73482117e41dc47e9f075652f92196c28"}
             };
             const LEAF_SOURCES = Object.freeze({
               ".github/ci/exec-in-sif.sh": "c07c3bb883b35c7260636f60cc718bad02fffb6bdea6ab5b9002f5e606eeec12",
