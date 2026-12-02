@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 import yaml
+from _light_runs_on_successor import revert_light_admission
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/rtd-sphinx-build.yml'
@@ -167,7 +168,8 @@ process.stdout.write(JSON.stringify(out))})().catch(e=>{throw e});
 def test_only_publication_adapter_changes_the_captured_rtd_contract():
     fixture = json.loads((ROOT / 'tests/fixtures/dev-original-docs-import-source.json').read_text())
     original = yaml.safe_load(fixture['rtd-sphinx-build.yml']['candidate']['body'])
-    current = workflow()
+    # The CI_LIGHT_RUNS_ON successor changes only the admission request.
+    current = revert_light_admission(workflow())
     assert {k: v for k, v in current.items() if k != 'jobs'} == {
         k: v for k, v in original.items() if k != 'jobs'}
     assert set(current['jobs']) == set(original['jobs'])

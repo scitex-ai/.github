@@ -83,6 +83,10 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     # The hosted-split experiment (card ci-hosted-split-for-public-light-legs-
     # 20261129) reads CI_LIGHT_RUNS_ON first; revert it to the caller input.
     workflow["jobs"]["runner-admission"]["with"]["runs_on"] = "${{ inputs.runs_on }}"
+    # Same experiment: the result-only aggregate gate reads the variable too.
+    workflow["jobs"]["pytest-aggregate"]["runs-on"] = workflow["jobs"]["pytest-aggregate"]["runs-on"].replace(
+        "fromJSON(vars.CI_LIGHT_RUNS_ON || needs.runner-admission.outputs.runs_on)",
+        "fromJSON(needs.runner-admission.outputs.runs_on)")
     workflow["jobs"]["pytest-matrix"]["needs"] = ["runner-admission"]
     workflow["jobs"]["pytest-matrix"]["runs-on"] = workflow["jobs"]["pytest-matrix"]["runs-on"].replace(
         "needs.pytest-route.outputs.runs_on", "needs.runner-admission.outputs.runs_on")
