@@ -825,7 +825,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Hosted-split experiment successor: admission request reads
             # CI_LIGHT_RUNS_ON first (test_dev_docs_pr_publisher.py reverts it).
             "rtd-sphinx-build.yml": "d5ccca0c986d13d38996de07aac172182dd99154c10209113bf156e2db2ece33",
-            "runner-admission.yml": "406b82aae0183da8bf35b3fcfa424f22231e3b132ba3e002f72e09c713828205",
+            # compute-01 successor: one more known host label; removing
+            # "'scitex-compute-01', " restores 406b82aa
+            # (test_dev_original_docs_import_profile.py).
+            "runner-admission.yml": "2d40786087ceda056cfd264b4f7b3342a02262b308a9fc7536bc4b935615d707",
         }
         # Act
         actual = {

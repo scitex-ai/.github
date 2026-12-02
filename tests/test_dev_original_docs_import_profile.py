@@ -60,7 +60,9 @@ class TestDevOriginalProfile(unittest.TestCase):
                     len(body) == candidate["bytes"],
                 )
             )
-        admission = (ROOT / ".github/workflows/runner-admission.yml").read_bytes()
+        # compute-01 successor reverted: it only adds one known host label.
+        admission = (ROOT / ".github/workflows/runner-admission.yml").read_bytes().replace(
+            b"'scitex-compute-01', ", b"", 1)
         self.assertEqual(observed, [(True, True, True)] * 2)
         self.assertEqual(
             (admission.decode(), hashlib.sha256(admission).hexdigest()),
