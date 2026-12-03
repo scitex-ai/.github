@@ -60,7 +60,7 @@ Leaf repositories with their own docker-service jobs (for example
 scitex-clew's postgres-backed `pytest-matrix`, scitex-hub's test lanes and
 scitex-sdk's `publish`) request `scitex-docker` directly in `runs-on`, not
 `docker`. On 2026-12-03 only nine runners (compute-02 and compute-03) carried
-it. All nine were busy, about 25 jobs were queued for up to three hours, and
+it. All nine were busy, 18 jobs requesting it were queued, and
 four compute-04 runners that already had docker sat idle. The compute-04 org
 runners (982, 1059–1064) now carry `scitex-docker` as well. The evidence:
 
