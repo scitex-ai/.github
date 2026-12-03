@@ -47,12 +47,36 @@ labels (`scitex-org-cpu`, …) it carries. Before this change, compute-01's runn
 received postgres jobs and failed at "Initialize containers" with
 `docker: command not found` (scitex-ai/.github#146).
 
-| Host | docker | `docker` label |
-|---|---|---|
-| scitex-compute-01 | no | no (in the org pool without docker since 2026-12-03, after a READY readiness run; docker jobs never route there) |
-| scitex-compute-02 | yes (29.x) | yes |
-| scitex-compute-03 | yes (29.1.3, root `/scratch/docker`) | yes |
-| scitex-compute-04 | yes (29.1.3, root `/scratch/docker`) | yes on its org runners (982, 1059) |
+| Host | docker | `docker` label | `scitex-docker` label |
+|---|---|---|---|
+| scitex-compute-01 | no | no (in the org pool without docker since 2026-12-03, after a READY readiness run; docker jobs never route there) | no |
+| scitex-compute-02 | yes (29.x) | yes | yes |
+| scitex-compute-03 | yes (29.1.3, root `/scratch/docker`) | yes | yes |
+| scitex-compute-04 | yes (29.1.3, root `/scratch/docker`) | yes on its org runners (982, 1059–1064) | yes on the same runners, since 2026-12-03 |
+
+### `scitex-docker` on compute-04 (2026-12-03)
+
+Leaf repositories with their own docker-service jobs (for example
+scitex-clew's postgres-backed `pytest-matrix`, scitex-hub's test lanes and
+scitex-sdk's `publish`) request `scitex-docker` directly in `runs-on`, not
+`docker`. On 2026-12-03 only nine runners (compute-02 and compute-03) carried
+it. All nine were busy, about 25 jobs were queued for up to three hours, and
+four compute-04 runners that already had docker sat idle. The compute-04 org
+runners (982, 1059–1064) now carry `scitex-docker` as well. The evidence:
+
+- `scripts/runner-readiness.sh --labels self-hosted,Linux,X64,scitex-ci,scitex-org-cpu,scitex-local-cpu,scitex-docker,docker`
+  against `/scratch/ywatanabe/ci/actions-runner-org-0{3..8}` and
+  `~/actions-runner-org` printed `READY`. Each runner is started by
+  `actions-runner-ci04@NN.service` or `actions-runner-org.service` with
+  `/usr/bin/env -i`. The `~/actions-runner-org-0{3..8}` directories are stale
+  copies that no unit starts, so do not run readiness against them.
+- A probe started the digest-pinned `postgres:16` service image with
+  `-p 127.0.0.1::5432`. `pg_isready` accepted connections on the published
+  loopback port.
+
+The IO release profile still admits compute-03 only. That restriction is
+about IO's private PostgreSQL cluster qualification, not docker, and this
+label does not change it.
 
 Grant or remove it with the API, which is reversible:
 
