@@ -39,7 +39,7 @@ jobs:
       - name: Require the declared SDK source repository
         run: |
           test "$GITHUB_REPOSITORY" = "scitex-ai/scitex-sdk"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ matrix.branch == 'current' && github.sha || matrix.branch }}
       - name: Use a job-owned Python tool cache
@@ -48,7 +48,7 @@ jobs:
           mkdir -p "$tool_cache"
           printf '%s\n' "RUNNER_TOOL_CACHE=$tool_cache" \
             "AGENT_TOOLSDIRECTORY=$tool_cache" >> "$GITHUB_ENV"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Set owned test state directories
