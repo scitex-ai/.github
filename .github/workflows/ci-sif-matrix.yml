@@ -94,6 +94,26 @@ jobs:
                   qualification_sha256: '87c7493cbc97c8c4f44d1483e4433983026dfa865631aa17d9846338dee63e30',
                   user_namespace: true, sif_mount: true, hosted_delivery_sha256: null,
                 },
+                // Host set: compute-04 runs Apptainer 1.5.3 and is qualified with it
+                // (docs/qualifications/dev-apptainer-1.5.3-compute-04-20261203.json).
+                // The native job binds the entry for its own host before the file
+                // gate; the caller scopes runners to label scitex-sif-dev-writer.
+                nativeHostRuntimes: {
+                  'scitex-compute-01': {
+                    path: '/usr/bin/apptainer',
+                    sha256: '5dc04ef6490f8349a3b5db2a07a3447ac492320078e14b11eace14caa3230aba',
+                    bytes: 47822320,
+                    qualification_sha256: '87c7493cbc97c8c4f44d1483e4433983026dfa865631aa17d9846338dee63e30',
+                    user_namespace: true, sif_mount: true, hosted_delivery_sha256: null,
+                  },
+                  'scitex-compute-04': {
+                    path: '/usr/bin/apptainer',
+                    sha256: '7bdb501fdddbb7264b4e4d6038e0ec27201f63e217519e5f7f0db950c9285ddd',
+                    bytes: 48096048,
+                    qualification_sha256: '24809fa157873531343c16e867f7fa388a0b107c125c9ae459f33b1ab3a55257',
+                    user_namespace: true, sif_mount: true, hosted_delivery_sha256: null,
+                  },
+                },
                 hostedRuntime: null,
                 leafSources: {
                   '.github/ci/exec-in-sif.sh': 'dffc356c99c0deb8c031580ea667f6e4ea695dd1ce000d19a1a127442b8c9cf0',
@@ -273,9 +293,19 @@ jobs:
                   && releasePaths.every(path => digest(value.releaseSources[path])), 'release-source-closure-unqualified');
                 leafSources = {...leafSources, ...value.releaseSources};
               }
+              const hostSet = native && Object.hasOwn(value, 'nativeHostRuntimes') ? value.nativeHostRuntimes : null;
+              let runtimes = null;
+              if (hostSet !== null) {
+                requireContract(hostSet && typeof hostSet === 'object' && !Array.isArray(hostSet)
+                  && Object.keys(hostSet).length > 0
+                  && Object.keys(hostSet).every(host => /^scitex-compute-0[0-9]$/.test(host)), 'host-set-unqualified');
+                runtimes = {};
+                for (const host of Object.keys(hostSet).sort()) runtimes[host] = qualifyRuntime(hostSet[host], false);
+              }
               return {profile: selected.profile, suite: selected.suite, versions: selected.versions, image, pgImage, runtime,
                 leafSources, pgBin: value.pgBin,
-                pgVersion: pgImage ? pgImage.capabilities.postgres : value.pgVersion, native};
+                pgVersion: pgImage ? pgImage.capabilities.postgres : value.pgVersion, native,
+                ...(runtimes ? {runtimes} : {})};
             }
             // END SIF_CONTRACT
             const plan = planFor(context.payload.repository.full_name, context.eventName,
@@ -373,11 +403,32 @@ jobs:
         env:
           RELEASE_COMMIT: ${{ needs.profile.outputs.commit }}
         run: test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+      - name: Select this host's qualified runtime
+        # A host-set registration (plan.runtimes) pins one measured runtime per
+        # host. Bind the entry for the host this job landed on, or refuse; the
+        # unchanged file gate below then verifies that exact binary. Plans
+        # without runtimes pass through unchanged.
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        id: host
+        env:
+          PLAN: ${{ needs.profile.outputs.plan }}
+        with:
+          script: |
+            // BEGIN HOST_RUNTIME_SELECT
+            function hostPlan(plan, host) {
+              if (!Object.hasOwn(plan, 'runtimes')) return plan;
+              if (!plan.runtimes || typeof plan.runtimes !== 'object' || !Object.hasOwn(plan.runtimes, host)) {
+                throw new Error('runtime-host-unqualified: ' + host);
+              }
+              return {...plan, runtime: plan.runtimes[host]};
+            }
+            // END HOST_RUNTIME_SELECT
+            core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify source/runtime and acquire whole images
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         id: inputs
         env:
-          PLAN: ${{ needs.profile.outputs.plan }}
+          PLAN: ${{ steps.host.outputs.plan }}
           NATIVE_CI_SIF: ${{ vars.SCITEX_CI_SIF }}
           NATIVE_PG_SIF: ${{ vars.SCITEX_CI_PG_SIF }}
         with:
@@ -498,7 +549,7 @@ jobs:
           SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
           SCITEX_CI_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).image.sha256 }}
           SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
-          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(needs.profile.outputs.plan).runtime.sha256 }}
+          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(steps.host.outputs.plan).runtime.sha256 }}
           SCITEX_CI_PG_SIF: ${{ steps.inputs.outputs.pg_sif }}
           SCITEX_CI_PG_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).pgImage.sha256 || '' }}
           SCITEX_CI_PG_BIN: ${{ fromJSON(needs.profile.outputs.plan).pgBin || '' }}
@@ -1067,11 +1118,32 @@ jobs:
         env:
           RELEASE_COMMIT: ${{ needs.profile.outputs.commit }}
         run: test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+      - name: Select this host's qualified runtime
+        # A host-set registration (plan.runtimes) pins one measured runtime per
+        # host. Bind the entry for the host this job landed on, or refuse; the
+        # unchanged file gate below then verifies that exact binary. Plans
+        # without runtimes pass through unchanged.
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        id: host
+        env:
+          PLAN: ${{ needs.profile.outputs.plan }}
+        with:
+          script: |
+            // BEGIN HOST_RUNTIME_SELECT
+            function hostPlan(plan, host) {
+              if (!Object.hasOwn(plan, 'runtimes')) return plan;
+              if (!plan.runtimes || typeof plan.runtimes !== 'object' || !Object.hasOwn(plan.runtimes, host)) {
+                throw new Error('runtime-host-unqualified: ' + host);
+              }
+              return {...plan, runtime: plan.runtimes[host]};
+            }
+            // END HOST_RUNTIME_SELECT
+            core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify source/runtime and acquire whole images
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         id: inputs
         env:
-          PLAN: ${{ needs.profile.outputs.plan }}
+          PLAN: ${{ steps.host.outputs.plan }}
           NATIVE_CI_SIF: ${{ vars.SCITEX_CI_SIF }}
           NATIVE_PG_SIF: ${{ vars.SCITEX_CI_PG_SIF }}
         with:
@@ -1192,7 +1264,7 @@ jobs:
           SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
           SCITEX_CI_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).image.sha256 }}
           SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
-          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(needs.profile.outputs.plan).runtime.sha256 }}
+          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(steps.host.outputs.plan).runtime.sha256 }}
           SCITEX_CI_PG_SIF: ${{ steps.inputs.outputs.pg_sif }}
           SCITEX_CI_PG_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).pgImage.sha256 || '' }}
           SCITEX_CI_PG_BIN: ${{ fromJSON(needs.profile.outputs.plan).pgBin || '' }}

@@ -828,7 +828,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # compute-01 successor: one more known host label; removing
             # "'scitex-compute-01', " restores 406b82aa
             # (test_dev_original_docs_import_profile.py).
-            "runner-admission.yml": "2d40786087ceda056cfd264b4f7b3342a02262b308a9fc7536bc4b935615d707",
+            # Host-set successor: one more known label, scitex-sif-dev-writer;
+            # host_set_successor.revert_runner_admission restores 2d407860
+            # (test_host_runtime_set.py).
+            "runner-admission.yml": "f1d958f2d3cb9a703cf80cf0f9656ff13c903609d8c3593f1bb20f623810180e",
         }
         # Act
         actual = {
