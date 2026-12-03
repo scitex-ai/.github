@@ -117,12 +117,17 @@ def test_native_job_consumes_registered_selection_and_retains_existing_pool_fall
 WRITER_QUALIFICATION = ROOT / 'docs/qualifications/writer-apptainer-1.5.5-compute-01-20261203.json'
 
 
-def test_writer_runner_scope_matches_its_runtime_qualification_host():
-    plan = dispatch(repository='scitex-ai/scitex-writer', tag='v2.44.4')['plan']
+def test_writer_runner_scope_reaches_its_qualified_host_set():
+    # Host-set successor: the label reaches exactly the receipted hosts (compute-01,
+    # compute-04); each host's runtime is bound per host (test_host_runtime_set.py).
+    # Arrange
     receipt = json.loads(WRITER_QUALIFICATION.read_text())
-    assert plan['runner'] == {
+    # Act
+    plan = dispatch(repository='scitex-ai/scitex-writer', tag='v2.44.4')['plan']
+    # Assert
+    assert (plan['runner'], receipt['host'] in plan['runtimes']) == ({
         'group': 'Organization',
-        'labels': ['self-hosted', 'Linux', 'X64', 'scitex-org-cpu', receipt['host']]}
+        'labels': ['self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-sif-dev-writer']}, True)
 
 
 def test_writer_runtime_pin_is_the_qualified_apptainer_binary():

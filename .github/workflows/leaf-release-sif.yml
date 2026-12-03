@@ -84,14 +84,23 @@ jobs:
             // Writer qualified on compute-01 with Apptainer 1.5.5: all three full
             // suites and the 3.12 build (docs/qualifications/
             // writer-apptainer-1.5.5-compute-01-20261203.json; qualification_sha256 is its
-            // sha256). Other hosts are not admitted.
+            // sha256). Writer is also qualified on compute-04, which runs Apptainer
+            // 1.5.3 (APPTAINER_7BDB): writer-apptainer-1.5.3-compute-04-20261203.json.
+            // Each host keeps its own measured runtime and receipt (WRITER_HOST_RUNTIMES);
+            // the native job selects the entry for the host it landed on and the file
+            // gate then verifies that binary. Only runners labelled
+            // scitex-sif-dev-writer (compute-01 and compute-04) receive the job.
             const WRITER_RUNNER = Object.freeze({group: 'Organization', labels: Object.freeze([
-              'self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-compute-01'
+              'self-hosted', 'Linux', 'X64', 'scitex-org-cpu', 'scitex-sif-dev-writer'
             ])});
             const REGISTRATION =             {
               "image": CI_CPU_E846,
               "runtime": {...APPTAINER_5DC0, qualification_sha256: "49ec1ce90c36ade3f74508d87a174bb73482117e41dc47e9f075652f92196c28"}
             };
+            const WRITER_HOST_RUNTIMES = Object.freeze({
+              "scitex-compute-01": REGISTRATION.runtime,
+              "scitex-compute-04": {...APPTAINER_7BDB, qualification_sha256: "93dc45aca573be9ee0f153248a5a469e59c19999271cdb5d633269c4be1c51ec"}
+            });
             const LEAF_SOURCES = Object.freeze({
               ".github/ci/exec-in-sif.sh": "c07c3bb883b35c7260636f60cc718bad02fffb6bdea6ab5b9002f5e606eeec12",
               ".github/ci/run-in-sif.sh": "94dece623dc6a4c90b22413ff2b9806ca7e72b6e29752c18a74bc0ab3fc0cabf",
@@ -229,10 +238,18 @@ jobs:
               ".github/ci/probe-first-observer.py": "5759229d222d6492f211d47c56c723181e28c5d16fdefebe3914a5bfe305a98f",
               ".github/ci/io_test_store.py": "e1be5f3cfa849d4a8802b6a10b890731ca51be869330040cbbfd2c756f447a4d"
             });
-            function writerPlan(repository, eventName, native, operation, sourceCommit, releaseTag, registration = REGISTRATION) {
+            function qualifyHostRuntimes(value, profile) {
+              requireContract(value && typeof value === 'object' && !Array.isArray(value)
+                && Object.keys(value).length > 0
+                && Object.keys(value).every(host => /^scitex-compute-0[0-9]$/.test(host)), profile + '-host-set-unqualified');
+              const runtimes = {};
+              for (const host of Object.keys(value).sort()) runtimes[host] = qualifyRuntime(value[host], false);
+              return runtimes;
+            }
+            function writerPlan(repository, eventName, native, operation, sourceCommit, releaseTag, registration = REGISTRATION, hostRuntimes = WRITER_HOST_RUNTIMES) {
               const plan = registeredReleasePlan('writer', repository, eventName, native, operation,
                 sourceCommit, releaseTag, registration, LEAF_SOURCES);
-              return {...plan, runner: WRITER_RUNNER};
+              return {...plan, runtimes: qualifyHostRuntimes(hostRuntimes, 'writer'), runner: WRITER_RUNNER};
             }
             function ioPlan(repository, eventName, native, operation, sourceCommit, releaseTag, registration = IO_REGISTRATION) {
               const plan = registeredReleasePlan('io', repository, eventName, native, operation,
@@ -397,11 +414,32 @@ jobs:
         env:
           EXPECTED: ${{ inputs.source_commit }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - name: Select this host's qualified runtime
+        # A host-set registration (plan.runtimes) pins one measured runtime per
+        # host. Bind the entry for the host this job landed on, or refuse; the
+        # unchanged file gate below then verifies that exact binary. Plans
+        # without runtimes pass through unchanged.
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        id: host
+        env:
+          PLAN: ${{ needs.profile.outputs.plan }}
+        with:
+          script: |
+            // BEGIN HOST_RUNTIME_SELECT
+            function hostPlan(plan, host) {
+              if (!Object.hasOwn(plan, 'runtimes')) return plan;
+              if (!plan.runtimes || typeof plan.runtimes !== 'object' || !Object.hasOwn(plan.runtimes, host)) {
+                throw new Error('runtime-host-unqualified: ' + host);
+              }
+              return {...plan, runtime: plan.runtimes[host]};
+            }
+            // END HOST_RUNTIME_SELECT
+            core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify fixed leaf drivers, runtime and whole image
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         id: inputs
         env:
-          PLAN: ${{ needs.profile.outputs.plan }}
+          PLAN: ${{ steps.host.outputs.plan }}
           NATIVE_CI_SIF: ${{ (fromJSON(needs.profile.outputs.plan).profile == 'browser' || fromJSON(needs.profile.outputs.plan).profile == 'stats') && fromJSON(needs.profile.outputs.plan).image.native_paths[0] || vars.SCITEX_CI_SIF }}
         with:
           script: |
@@ -603,7 +641,7 @@ jobs:
           SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
           SCITEX_CI_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).image.sha256 }}
           SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
-          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(needs.profile.outputs.plan).runtime.sha256 }}
+          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(steps.host.outputs.plan).runtime.sha256 }}
         run: bash .github/ci/exec-in-sif.sh run-in-sif.sh ${{ matrix.python-version }}
       - name: Build and verify the retained whole wheel and sdist
         if: inputs.operation == 'build'
@@ -612,7 +650,7 @@ jobs:
           SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
           SCITEX_CI_SIF_SHA256: ${{ fromJSON(needs.profile.outputs.plan).image.sha256 }}
           SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
-          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(needs.profile.outputs.plan).runtime.sha256 }}
+          SCITEX_CI_APPTAINER_SHA256: ${{ fromJSON(steps.host.outputs.plan).runtime.sha256 }}
         run: bash .github/ci/exec-in-sif.sh build-in-sif.sh 3.12
       - name: Verify the installed Browser wheel with the image browser
         if: inputs.operation == 'build' && fromJSON(needs.profile.outputs.plan).profile == 'browser'

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 from _light_runs_on_successor import revert_light_admission, revert_light_text
+import _host_set_successor as host_set_successor
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures/dev-original-docs-import-source.json"
@@ -61,7 +62,9 @@ class TestDevOriginalProfile(unittest.TestCase):
                 )
             )
         # compute-01 successor reverted: it only adds one known host label.
-        admission = (ROOT / ".github/workflows/runner-admission.yml").read_bytes().replace(
+        # The host-set successor (one more known label) is reverted first.
+        admission = host_set_successor.revert_runner_admission(
+            (ROOT / ".github/workflows/runner-admission.yml").read_text()).encode().replace(
             b"'scitex-compute-01', ", b"", 1)
         self.assertEqual(observed, [(True, True, True)] * 2)
         self.assertEqual(

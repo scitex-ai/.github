@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+import _host_set_successor as host_set_successor
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/ci-sif-matrix.yml"
 SPEC = importlib.util.spec_from_file_location(
@@ -46,7 +48,9 @@ def new_runtime():
 
 def test_registration_reverses_to_exact_reviewed_whole_workflow():
     # Arrange
-    body = WORKFLOW.read_bytes()
+    # The later compute-01 + compute-04 host-set successor is undone first
+    # (tests/_host_set_successor.py; asserted exact in test_host_runtime_set.py).
+    body = host_set_successor.revert_ci_sif_matrix(WORKFLOW.read_text()).encode()
     # Act
     runtime = new_runtime().encode()
     original = body.replace(NEW_DRIVER.encode(), OLD_DRIVER.encode()).replace(

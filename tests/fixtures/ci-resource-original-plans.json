@@ -59,6 +59,26 @@
           },
           "pgImage": null,
           "native": true,
+          "runtimes": {
+            "scitex-compute-01": {
+              "path": "/usr/bin/apptainer",
+              "sha256": "5dc04ef6490f8349a3b5db2a07a3447ac492320078e14b11eace14caa3230aba",
+              "bytes": 47822320,
+              "user_namespace": true,
+              "sif_mount": true,
+              "hosted_delivery_sha256": null,
+              "qualification_sha256": "49ec1ce90c36ade3f74508d87a174bb73482117e41dc47e9f075652f92196c28"
+            },
+            "scitex-compute-04": {
+              "path": "/usr/bin/apptainer",
+              "sha256": "7bdb501fdddbb7264b4e4d6038e0ec27201f63e217519e5f7f0db950c9285ddd",
+              "bytes": 48096048,
+              "user_namespace": true,
+              "sif_mount": true,
+              "hosted_delivery_sha256": null,
+              "qualification_sha256": "93dc45aca573be9ee0f153248a5a469e59c19999271cdb5d633269c4be1c51ec"
+            }
+          },
           "runner": {
             "group": "Organization",
             "labels": [
@@ -66,7 +86,7 @@
               "Linux",
               "X64",
               "scitex-org-cpu",
-              "scitex-compute-01"
+              "scitex-sif-dev-writer"
             ]
           }
         }

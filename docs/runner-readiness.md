@@ -85,6 +85,34 @@ gh api -X POST   orgs/scitex-ai/actions/runners/<id>/labels -f 'labels[]=docker'
 gh api -X DELETE orgs/scitex-ai/actions/runners/<id>/labels/docker
 ```
 
+## Host-set label `scitex-sif-dev-writer`
+
+Dev (`ci-sif-matrix.yml`) and Writer (`leaf-release-sif.yml`) native jobs run
+on a qualified **host set**, compute-01 and compute-04, not on one host. Each
+host keeps its own measured Apptainer runtime and receipt:
+
+| Host | Apptainer | Dev receipt | Writer receipt |
+|---|---|---|---|
+| scitex-compute-01 | 1.5.5 (`5dc04ef6…`) | `dev-apptainer-1.5.5-compute-01-20261203.json` | `writer-apptainer-1.5.5-compute-01-20261203.json` |
+| scitex-compute-04 | 1.5.3 (`7bdb501f…`) | `dev-apptainer-1.5.3-compute-04-20261203.json` | `writer-apptainer-1.5.3-compute-04-20261203.json` |
+
+`runs-on` labels are AND-only, so routing uses one capability label that only
+this host set carries: `scitex-sif-dev-writer`, on runners 1124–1126
+(compute-01) and 982, 1059–1064 (compute-04). The plan carries `runtimes`
+(host → runtime). Before the unchanged file gate, the native job's "Select
+this host's qualified runtime" step binds `runtimes[hostname]` and refuses any
+other host (`runtime-host-unqualified`). The gate then verifies that exact
+binary. compute-04 keeps Apptainer 1.5.3 because SAC, IO, Scholar, Browser
+and Stats are registered on that binary.
+
+To add a host: measure both profiles there with the #155 method, commit the
+receipts, add the host's runtime to `WRITER_HOST_RUNTIMES` and the dev
+profile's `nativeHostRuntimes`, then grant the label:
+
+```bash
+gh api -X POST orgs/scitex-ai/actions/runners/<id>/labels -f 'labels[]=scitex-sif-dev-writer'
+```
+
 ## Jobs never use the runner account's HOME
 
 Org runners run as a real user account, so the runner process's `HOME` is
