@@ -29,7 +29,7 @@ jobs:
         test "$GITHUB_REPOSITORY" = "$EXPECTED_REPOSITORY"
     - name: Use a job-owned HOME, never the runner account's
       uses: scitex-ai/.github/.github/actions/job-home@main
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: astral-sh/setup-uv@v7
       with:
         cache-dependency-glob: pyproject.toml
