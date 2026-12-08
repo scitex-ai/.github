@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://scitex.ai"><img src="assets/scitex-logo.png" alt="SciTeX" width="360"></a>
+  <a href="https://scitex.ai"><img src="assets/scitex-icon.png" alt="SciTeX" width="80"></a>
 </p>
 
 # 科学研究のためのオープンソース・エコシステム
