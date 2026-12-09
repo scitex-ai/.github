@@ -17,9 +17,12 @@ python3 scripts/audit-actions-variable-scopes.py scitex-audio scitex-sdk
 ```
 
 The CSV reports variable names and scope comparisons. The tool never prints
-values or writes settings. Organization Variables access is required to
-compare organization values and selected-repository policies. A partial audit
-returns exit status 2 and labels the unknown scope.
+values or writes settings. When the organization-wide inventory or a selected
+repository list is inaccessible, the audit checks the organization variables
+visible to each repository through its repository API. This establishes the
+effective scope for the repositories in the audit. If an individual lookup
+fails and leaves a repository's effective scope unknown, the audit labels the
+error and exits with status 2.
 
 1. Compare the organization configuration and repository overrides. Start
    with shared routing defaults such as `CI_LIGHT_RUNS_ON`.
