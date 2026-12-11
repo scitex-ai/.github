@@ -58,7 +58,7 @@ jobs:
       commit: ${{ steps.contract.outputs.commit }}
       identity_sha256: ${{ steps.contract.outputs.identity_sha256 }}
     steps:
-      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: contract
         env:
           NATIVE_AUTHORIZED: ${{ needs.runner-admission.outputs.native_authorized }}
@@ -408,7 +408,7 @@ jobs:
         # host. Bind the entry for the host this job landed on, or refuse; the
         # unchanged file gate below then verifies that exact binary. Plans
         # without runtimes pass through unchanged.
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: host
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
@@ -425,7 +425,7 @@ jobs:
             // END HOST_RUNTIME_SELECT
             core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify source/runtime and acquire whole images
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: inputs
         env:
           PLAN: ${{ steps.host.outputs.plan }}
@@ -557,7 +557,7 @@ jobs:
         run: bash .github/ci/exec-in-sif.sh run-in-sif.sh ${{ matrix.python-version }}
       - name: Dev coverage
         if: always() && needs.profile.outputs.profile == 'dev' && matrix.python-version == '3.12'
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         env:
           HOME: ${{ runner.temp }}
         with:
@@ -567,7 +567,7 @@ jobs:
           disable_safe_directory: true
       - name: Remove this leg's owned hosted image copies
         if: always() && steps.inputs.outputs.owned != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OWNED: ${{ steps.inputs.outputs.owned }}
         with:
@@ -633,7 +633,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify source/runtime and acquire whole images
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: inputs
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
@@ -776,7 +776,7 @@ jobs:
         run: bash .github/ci/clean-tmpdir.sh run-in-sif.sh ${{ matrix.python-version }}
       - name: Remove this leg's owned hosted image copies
         if: always() && steps.inputs.outputs.owned != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OWNED: ${{ steps.inputs.outputs.owned }}
         with:
@@ -916,7 +916,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify source/runtime and acquire whole images
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: inputs
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
@@ -1051,7 +1051,7 @@ jobs:
         run: bash .github/ci/clean-tmpdir.sh run-in-sif.sh ${{ matrix.python-version }}
       - name: Remove this leg's owned hosted image copies
         if: always() && steps.inputs.outputs.owned != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OWNED: ${{ steps.inputs.outputs.owned }}
         with:
@@ -1123,7 +1123,7 @@ jobs:
         # host. Bind the entry for the host this job landed on, or refuse; the
         # unchanged file gate below then verifies that exact binary. Plans
         # without runtimes pass through unchanged.
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: host
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
@@ -1140,7 +1140,7 @@ jobs:
             // END HOST_RUNTIME_SELECT
             core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify source/runtime and acquire whole images
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: inputs
         env:
           PLAN: ${{ steps.host.outputs.plan }}
@@ -1276,7 +1276,7 @@ jobs:
           set -euo pipefail
           echo "artifact=dev-dist-$RELEASE_COMMIT" >> "$GITHUB_OUTPUT"
           echo "manifest_sha256=$(sha256sum release-manifest.json | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.identity.outputs.artifact }}
           path: |
@@ -1285,7 +1285,7 @@ jobs:
           if-no-files-found: error
       - name: Remove this leg's owned hosted image copies
         if: always() && steps.inputs.outputs.owned != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OWNED: ${{ steps.inputs.outputs.owned }}
         with:
