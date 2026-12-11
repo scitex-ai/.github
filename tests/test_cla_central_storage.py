@@ -47,3 +47,22 @@ def test_outsider_triggerable_cla_jobs_keep_hosted_default_and_no_checkout() -> 
         assert job["runs-on"] == "${{ fromJSON(needs.runner-admission.outputs.runs_on) }}"
         assert "runner-admission" in job["needs"]
         assert all("actions/checkout" not in str(step.get("uses", "")) for step in job["steps"])
+
+
+def test_ledger_app_token_is_scoped_to_the_signature_repository() -> None:
+    steps = _workflow()["jobs"]["CLAssistant"]["steps"]
+    gate = next(step for step in steps if step.get("name") == "Check signature ledger authentication")
+    mint = next(step for step in steps if step.get("id") == "ledger-token")
+    assert steps.index(gate) < steps.index(mint) < steps.index(_cla_step())
+    assert '"$RUNNER_ENVIRONMENT" != github-hosted' in gate["run"]
+    assert mint["if"] == "${{ inputs.ledger_app_id != '' }}"
+    assert set(mint["with"]) == {
+        "app-id", "private-key", "owner", "repositories", "permission-contents"
+    }
+    assert mint["with"]["owner"] == "scitex-ai"
+    assert mint["with"]["repositories"] == ".github"
+    assert mint["with"]["permission-contents"] == "write"
+    assert _cla_step()["env"]["PERSONAL_ACCESS_TOKEN"] == (
+        "${{ inputs.ledger_app_id == '' && secrets.GH_PERSONAL_ACCESS_TOKEN "
+        "|| steps.ledger-token.outputs.token }}"
+    )

@@ -15,15 +15,9 @@ name: cla
 # repo's default branch. `owner_allowlist` is an input so each repo can
 # keep its own allowlisted owner login(s); defaults to the current value.
 # Every caller uses the organization-owned signature ledger at
-# `scitex-ai/.github@cla:signatures/cla.json`; the signed document remains the
-# calling repository's CLA. Needs GH_PERSONAL_ACCESS_TOKEN (the
-# CLA-signature-storage PAT) from the
-# caller; GITHUB_TOKEN is provided automatically. Map it EXPLICITLY — see the
-# `secrets:` declaration below. This line used to say `secrets: inherit` was
-# needed, which PR #22 made untrue in this very file and nobody updated, so the
-# header mandated the thing the declaration twelve lines down exists to avoid.
-# A stale comment that contradicts its own file is worse than no comment: a
-# reader who trusts it re-introduces the defect while believing they complied.
+# scitex-ai/.github@cla:signatures/cla.json. Use an installation token from
+# the ledger GitHub App in new callers. Existing callers may still map
+# GH_PERSONAL_ACCESS_TOKEN explicitly during migration.
 
 on:
   workflow_call:
@@ -78,13 +72,18 @@ on:
         type: string
         default: "ywatanabe1989"
 
-    # Declared so a caller can pass this ONE secret explicitly instead of
-    # `secrets: inherit`, which forwards EVERY secret the calling repo
-    # holds into a job an outsider can start. Backward compatible:
-    # `secrets: inherit` keeps working for callers that have not migrated.
+      ledger_app_id:
+        description: "GitHub App ID for the organization signature ledger"
+        type: string
+        required: false
+        default: ""
+
+    # Callers pass their credential explicitly into this outsider-triggerable workflow.
     secrets:
+      CLA_LEDGER_APP_PRIVATE_KEY:
+        required: false
       GH_PERSONAL_ACCESS_TOKEN:
-        required: true
+        required: false
 permissions:
   actions: write
   contents: write
@@ -244,13 +243,40 @@ jobs:
             await helper.exports.qualify({
               github, context, core, ownerAllowlist: process.env.CLA_OWNER_ALLOWLIST,
             });
+      - name: Check signature ledger authentication
+        env:
+          USE_LEDGER_APP: ${{ inputs.ledger_app_id != '' }}
+          HAS_APP_KEY: ${{ secrets.CLA_LEDGER_APP_PRIVATE_KEY != '' }}
+          HAS_LEGACY_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN != '' }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          if [[ "$USE_LEDGER_APP" == true ]]; then
+            if [[ "$RUNNER_ENVIRONMENT" != github-hosted || "$HAS_APP_KEY" != true ]]; then
+              echo "::error::Ledger App mode requires a GitHub-hosted runner and the ledger App key."
+              exit 1
+            fi
+          elif [[ "$HAS_LEGACY_TOKEN" != true ]]; then
+            echo "::error::Configure the organization signature ledger App or map the existing ledger token."
+            exit 1
+          fi
+      - name: Create signature ledger installation token
+        id: ledger-token
+        if: ${{ inputs.ledger_app_id != '' }}
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ inputs.ledger_app_id }}
+          private-key: ${{ secrets.CLA_LEDGER_APP_PRIVATE_KEY }}
+          owner: scitex-ai
+          repositories: .github
+          permission-contents: write
       - name: CLA Assistant
         # Upstream v2.6.1 still declares node20. This SciTeX fork changes only
         # action.yml to node24; pin the reviewed commit, not a mutable branch.
         uses: scitex-ai/github-action@114064adf09afb0c8c04703c060862a29ae82c7d
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
+          PERSONAL_ACCESS_TOKEN: ${{ inputs.ledger_app_id == '' && secrets.GH_PERSONAL_ACCESS_TOKEN || steps.ledger-token.outputs.token }}
         with:
           path-to-signatures: "signatures/cla.json"
           remote-organization-name: "scitex-ai"
