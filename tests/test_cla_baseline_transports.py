@@ -343,13 +343,24 @@ class WorkflowPreservationTests(unittest.TestCase):
             "Verify completed CLA attribution still matches current source",
         }]
         self.assertEqual(len(additions), 2)
+        # Reverse the separately tested ledger credential migration before
+        # comparing the attribution-only behavior with the pinned fixture.
+        call = candidate[True]["workflow_call"]
+        call["inputs"].pop("ledger_app_id")
+        call["secrets"].pop("CLA_LEDGER_APP_PRIVATE_KEY")
+        call["secrets"]["GH_PERSONAL_ACCESS_TOKEN"]["required"] = True
+        credential_steps = {
+            "Check signature ledger authentication",
+            "Create signature ledger installation token",
+        }
         candidate["jobs"]["CLAssistant"]["steps"] = [
-            s for s in steps if s not in additions
+            s for s in steps if s not in additions and s.get("name") not in credential_steps
         ]
         action = candidate["jobs"]["CLAssistant"]["steps"][-1]
         self.assertEqual(action["with"]["allowlist"],
                          "${{ steps.baseline-transports.outputs.allowlist }}")
         action["with"]["allowlist"] = "${{ inputs.owner_allowlist }}"
+        action["env"]["PERSONAL_ACCESS_TOKEN"] = "${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}"
         self.assertEqual(candidate, original)
 
     def test_both_trusted_bootstraps_bind_complete_current_helper(self):
