@@ -117,7 +117,7 @@ jobs:
         run: |
           echo '::error::Organization membership admission was not confirmed.'
           exit 1
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: pyproject.toml
@@ -237,7 +237,7 @@ jobs:
           CALLER_REPOSITORY: ${{ github.repository }}
         run: test "$CALLER_REPOSITORY" = scitex-ai/scitex-dev
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Use a job-owned Python tool cache
@@ -246,7 +246,7 @@ jobs:
           mkdir -p "$tool_cache"
           printf '%s\n' "RUNNER_TOOL_CACHE=$tool_cache" \
             "AGENT_TOOLSDIRECTORY=$tool_cache" >> "$GITHUB_ENV"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install (no extras)
