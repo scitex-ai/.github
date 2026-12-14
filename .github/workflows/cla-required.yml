@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   call:
-    uses: scitex-ai/.github/.github/workflows/cla.yml@cd21d26e375c6fca7f54a21da8330192230eac73
+    uses: scitex-ai/.github/.github/workflows/cla.yml@d743699bed7ae67977fc878c95f80e65004f5b73
     with:
       default_branch: ${{ github.event.repository.default_branch }}
       owner_allowlist: "bot*,ywatanabe1989,LLEmacs"
