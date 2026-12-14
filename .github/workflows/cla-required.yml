@@ -20,13 +20,16 @@ name: CLA Assistant
 # Signing: a contributor comments the phrase from the bot's PR comment. A
 # ruleset workflow is not started by `issue_comment`, so the signature is
 # recorded on the next run of this check (a push to the pull request, or a
-# re-run of the check). `cla.yml` reads every PR comment on each run.
+# close and reopen). `cla.yml` reads every PR comment on each run.
 
-# `edited` lets a pull request opened before the ruleset applied obtain the
-# check without a new commit (an edit of its title or body starts it).
+# A ruleset starts this file only for opened, reopened and synchronize, and a
+# pull request satisfies the rule only with a run of the commit the ruleset
+# pins. After repointing the ruleset, a pull request that is already open needs
+# a push or a close and reopen; re-running its old check or editing it does not
+# count.
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, edited, closed]
+    types: [opened, reopened, synchronize, closed]
 
 permissions:
   actions: write

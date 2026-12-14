@@ -33,7 +33,7 @@ def test_required_workflow_covers_the_pull_request_lifecycle() -> None:
     types = set(workflow[True]["pull_request_target"]["types"])
 
     # Assert
-    assert types == {"opened", "reopened", "synchronize", "edited", "closed"}
+    assert types == {"opened", "reopened", "synchronize", "closed"}
 
 
 def test_required_workflow_has_a_single_caller_job() -> None:
