@@ -22,9 +22,11 @@ name: CLA Assistant
 # recorded on the next run of this check (a push to the pull request, or a
 # re-run of the check). `cla.yml` reads every PR comment on each run.
 
+# `edited` lets a pull request opened before the ruleset applied obtain the
+# check without a new commit (an edit of its title or body starts it).
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, closed]
+    types: [opened, reopened, synchronize, edited, closed]
 
 permissions:
   actions: write
@@ -34,7 +36,7 @@ permissions:
 
 jobs:
   call:
-    uses: scitex-ai/.github/.github/workflows/cla.yml@cd21d26e375c6fca7f54a21da8330192230eac73
+    uses: scitex-ai/.github/.github/workflows/cla.yml@d743699bed7ae67977fc878c95f80e65004f5b73
     with:
       default_branch: ${{ github.event.repository.default_branch }}
       owner_allowlist: "bot*,ywatanabe1989,LLEmacs"

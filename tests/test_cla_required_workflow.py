@@ -7,7 +7,7 @@ import yaml
 
 _ROOT = Path(__file__).resolve().parents[1]
 _REQUIRED = _ROOT / ".github" / "workflows" / "cla-required.yml"
-_PIN = "cd21d26e375c6fca7f54a21da8330192230eac73"
+_PIN = "d743699bed7ae67977fc878c95f80e65004f5b73"
 
 
 def _workflow() -> dict:
@@ -33,7 +33,7 @@ def test_required_workflow_covers_the_pull_request_lifecycle() -> None:
     types = set(workflow[True]["pull_request_target"]["types"])
 
     # Assert
-    assert types == {"opened", "reopened", "synchronize", "closed"}
+    assert types == {"opened", "reopened", "synchronize", "edited", "closed"}
 
 
 def test_required_workflow_has_a_single_caller_job() -> None:

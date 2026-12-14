@@ -361,6 +361,11 @@ class WorkflowPreservationTests(unittest.TestCase):
                          "${{ steps.baseline-transports.outputs.allowlist }}")
         action["with"]["allowlist"] = "${{ inputs.owner_allowlist }}"
         action["env"]["PERSONAL_ACCESS_TOKEN"] = "${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}"
+        # Reverse the separately tested re-run guard fork commit
+        # (tests/test_cla_action_pin.py) to the fixture's action pin.
+        self.assertEqual(action["uses"],
+                         "scitex-ai/github-action@80baae97ea5ef9b00f9e26f82d1c933aec53a0d3")
+        action["uses"] = "scitex-ai/github-action@114064adf09afb0c8c04703c060862a29ae82c7d"
         self.assertEqual(candidate, original)
 
     def test_both_trusted_bootstraps_bind_complete_current_helper(self):
