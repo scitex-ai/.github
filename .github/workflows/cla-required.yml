@@ -1,0 +1,43 @@
+name: CLA Assistant
+
+# ORGANIZATION REQUIRED WORKFLOW — the one place the CLA check is configured.
+#
+# The organization repository ruleset "CLA required" runs this file on pull
+# requests into every scitex-ai repository's default branch, `main` and
+# `develop`. Repositories keep no CLA caller of their own. The App ID, the
+# owner allowlist and the signature ledger (scitex-ai/.github@cla,
+# signatures/cla.json, written by `cla.yml`) live only in this repository.
+#
+# The ruleset pins this file by commit; after changing it, point the ruleset
+# at the new commit.
+#
+# Runs in the context of the repository that received the pull request, so
+# `secrets.CLA_LEDGER_APP_PRIVATE_KEY` is the organization secret of the CLA
+# ledger GitHub App (it can write only to scitex-ai/.github). It is mapped
+# explicitly; never `secrets: inherit`, because `pull_request_target` is
+# startable by an outsider.
+#
+# Signing: a contributor comments the phrase from the bot's PR comment. A
+# ruleset workflow is not started by `issue_comment`, so the signature is
+# recorded on the next run of this check (a push to the pull request, or a
+# re-run of the check). `cla.yml` reads every PR comment on each run.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  call:
+    uses: scitex-ai/.github/.github/workflows/cla.yml@cd21d26e375c6fca7f54a21da8330192230eac73
+    with:
+      default_branch: ${{ github.event.repository.default_branch }}
+      owner_allowlist: "bot*,ywatanabe1989,LLEmacs"
+      ledger_app_id: "6165505"  # SciTeX CLA Ledger GitHub App (non-secret App ID)
+    secrets:
+      CLA_LEDGER_APP_PRIVATE_KEY: ${{ secrets.CLA_LEDGER_APP_PRIVATE_KEY }}
