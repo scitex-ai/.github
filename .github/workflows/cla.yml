@@ -271,9 +271,11 @@ jobs:
           repositories: .github
           permission-contents: write
       - name: CLA Assistant
-        # Upstream v2.6.1 still declares node20. This SciTeX fork changes only
-        # action.yml to node24; pin the reviewed commit, not a mutable branch.
-        uses: scitex-ai/github-action@114064adf09afb0c8c04703c060862a29ae82c7d
+        # Upstream v2.6.1 still declares node20. This SciTeX fork changes
+        # action.yml to node24 and re-runs an earlier check only after a
+        # signing comment (a ruleset-started run has no workflow file in the
+        # receiving repository to look up); pin the reviewed commit.
+        uses: scitex-ai/github-action@80baae97ea5ef9b00f9e26f82d1c933aec53a0d3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONAL_ACCESS_TOKEN: ${{ inputs.ledger_app_id == '' && secrets.GH_PERSONAL_ACCESS_TOKEN || steps.ledger-token.outputs.token }}
