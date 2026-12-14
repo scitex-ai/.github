@@ -791,8 +791,9 @@ class SIFWorkflowSourceTests(unittest.TestCase):
         # Arrange: retained pins, reviewed import and restricted-group successors.
         expected = {
             "auto-merge-to-develop.yml": "a28d9b92576590903290809643f21c93f680a6b2a1a8913d6c6e2fed89993de0",
-            # CLA ledger App successor: repository-scoped token, unchanged signature policy.
-            "cla.yml": "b2d602631a9ba03cef41d61066e22416dd9ec1cedc83091d9c86505dcb617ddb",
+            # CLA re-run guard successor: fork action re-runs only after a signing
+            # comment; unchanged signature policy.
+            "cla.yml": "c5a1318371740747f9f7047a975796d22908d66b1261e6e7d6f12b4f46588d7b",
             # Hosted-split experiment successor: the admission request reads
             # CI_LIGHT_RUNS_ON first; reverting it restores the captured bytes
             # (test_dev_original_docs_import_profile.py).
