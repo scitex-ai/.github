@@ -151,7 +151,7 @@ jobs:
 
           if __name__ == '__main__':
               main()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rtd-publication
           path: ${{ runner.temp }}/rtd-publication.json

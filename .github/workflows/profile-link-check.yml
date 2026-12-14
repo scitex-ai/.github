@@ -54,7 +54,7 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       # Stdlib only: the checker imports nothing outside the standard library,
       # deliberately, so this job cannot be broken by a dependency moving.
