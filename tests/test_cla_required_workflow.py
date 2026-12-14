@@ -7,7 +7,7 @@ import yaml
 
 _ROOT = Path(__file__).resolve().parents[1]
 _REQUIRED = _ROOT / ".github" / "workflows" / "cla-required.yml"
-_PIN = "cd21d26e375c6fca7f54a21da8330192230eac73"
+_PIN = "d743699bed7ae67977fc878c95f80e65004f5b73"
 
 
 def _workflow() -> dict:
