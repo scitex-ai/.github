@@ -22,9 +22,11 @@ name: CLA Assistant
 # recorded on the next run of this check (a push to the pull request, or a
 # re-run of the check). `cla.yml` reads every PR comment on each run.
 
+# `edited` lets a pull request opened before the ruleset applied obtain the
+# check without a new commit (an edit of its title or body starts it).
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, closed]
+    types: [opened, reopened, synchronize, edited, closed]
 
 permissions:
   actions: write
