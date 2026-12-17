@@ -27,7 +27,7 @@ jobs:
       run: |
         test "$GITHUB_REPOSITORY" = "$EXPECTED_REPOSITORY"
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     - name: Self-test the guard (red-before-green)
       run: bash scripts/maintenance/check_command_v_args.sh --self-test
     - name: Run command -v guard against tracked files
