@@ -28,7 +28,7 @@ jobs:
         EXPECTED_REPOSITORY: scitex-ai/scitex-hub
       run: |
         test "$GITHUB_REPOSITORY" = "$EXPECTED_REPOSITORY"
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
         token: ${{ secrets.GITHUB_TOKEN }}
