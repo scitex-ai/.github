@@ -90,6 +90,10 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     workflow["jobs"]["pytest-matrix"]["needs"] = ["runner-admission"]
     workflow["jobs"]["pytest-matrix"]["runs-on"] = workflow["jobs"]["pytest-matrix"]["runs-on"].replace(
         "needs.pytest-route.outputs.runs_on", "needs.runner-admission.outputs.runs_on")
+    # The in-memory postgres successor adds one service option; drop exactly it.
+    service = workflow["jobs"]["pytest-matrix"]["services"]["postgres"]
+    service["options"] = service["options"].replace(
+        "--tmpfs /var/lib/postgresql/data:rw,size=2g ", "")
     steps = workflow["jobs"]["pytest-matrix"]["steps"]
     stage = next(s for s in steps if s.get("name") == STEP)
     # Act
