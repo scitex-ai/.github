@@ -816,7 +816,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Hosted-split experiment successor: light (non-postgres) runs read
             # the CI_LIGHT_RUNS_ON org variable before the caller's runs_on.
             # The result-only pytest-aggregate gate reads it as well.
-            "pytest-matrix.yml": "5b9d86961abe6ce0904c4de289e5df3d52a0950ff12a2b22b1bdfb2b5a477fd8",
+            # In-memory postgres successor: the service's data directory is a
+            # capped tmpfs (test_pytest_postgres_port.py); reverting that one
+            # option restores the prior body (test_pytest_job_environment.py).
+            "pytest-matrix.yml": "9f93482fe476a48fb66978da07ce2ca3553ad2dafc96f17ca240da59813da8b5",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and

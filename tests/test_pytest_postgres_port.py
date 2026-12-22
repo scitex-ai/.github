@@ -45,6 +45,15 @@ def test_service_allocates_a_port_and_handoff_uses_its_context():
     )
 
 
+def test_service_keeps_its_data_directory_in_capped_memory():
+    # Arrange
+    options = _job()["services"]["postgres"]["options"].split()
+    # Act
+    mount = options[options.index("--tmpfs") + 1]
+    # Assert
+    assert mount == "/var/lib/postgresql/data:rw,size=2g"
+
+
 @pytest.mark.parametrize("port", ["32768", "49152"])
 def test_actual_shell_exports_the_assigned_port(tmp_path, port):
     # Arrange / Act

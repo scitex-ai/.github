@@ -372,7 +372,12 @@ jobs:
         # with a connection error that reads exactly like a real defect. GitHub
         # holds the job's steps until the service reports healthy, which is why
         # nothing below has to wait for it.
+        # The data directory lives in memory: the database is thrown away with
+        # the job, and on a runner whose disk is saturated by package installs
+        # initdb's final sync outlasted the whole health budget, failing the
+        # leg before any test ran. size= is a cap, not a reservation.
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U scitex"
           --health-interval 5s
           --health-timeout 5s
