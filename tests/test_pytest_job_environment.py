@@ -102,13 +102,14 @@ def test_opt_in_preserves_every_legacy_workflow_field():
         "--tmpfs /var/lib/postgresql/data:rw,size=2g ", "")
     steps = workflow["jobs"]["pytest-matrix"]["steps"]
     stage = next(s for s in steps if s.get("name") == STEP)
-    # The uv cache a runner keeps is reverted the same way: one step, one
-    # variable and the marked parts of two scripts.
+    # The uv cache a runner keeps is reverted the same way: one step, two
+    # variables and the marked parts of two scripts.
     steps.remove(next(s for s in steps if s.get("id") == "kept-uv-cache"))
     private = next(s for s in steps if s.get("name") == "Create a private uv cache for this job")
     private["run"] = _without(private["run"], "# Stale, because", "umask 077")
     install = next(s for s in steps if s.get("name") == "Install (.[all,dev]) + pytest")
     install["env"].pop("KEPT_UV_CACHE")
+    install["env"].pop("KEPT_UV_CLAIM")
     run = _without(install["run"], "#\n# --refresh asks", "uv venv --seed")
     run = _without(run, 'if [ -n "${KEPT_UV_CACHE:-}" ]; then\n  # Seal', "# kaleido")
     install["run"] = run.replace('"${refresh[@]}" ', "")

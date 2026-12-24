@@ -824,7 +824,7 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Kept uv cache successor: a self-hosted runner keeps one sealed cache
             # (test_pytest_kept_uv_cache.py); reverting it restores the prior
             # body (test_pytest_job_environment.py).
-            "pytest-matrix.yml": "e936007d14ff0874762ca530d819c5fca6988576b9963504356eeb0f65d62d7c",
+            "pytest-matrix.yml": "eafa0c508beb3a9ad7b474982a37bb6d717531cb67144b996459cf5ca367a976",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and
