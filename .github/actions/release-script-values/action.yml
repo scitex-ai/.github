@@ -1,0 +1,10 @@
+name: Release script values
+description: >-
+  Compare the caller's release scripts with the values that the shared release
+  workflow expects at the commit the caller names. Reads public files only.
+runs:
+  using: composite
+  steps:
+    - name: Compare the release scripts with the expected values
+      shell: bash
+      run: python3 -I "${{ github.action_path }}/../../../scripts/check_release_script_values.py" "$GITHUB_WORKSPACE"
