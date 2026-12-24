@@ -3,7 +3,9 @@
 #
 # Removes ONLY paths that satisfy BOTH conditions:
 #   (a) under a managed CI root listed below, AND
-#   (b) untouched for at least RETENTION_H hours (mtime; default 72).
+#   (b) untouched for at least RETENTION_H hours (default 72): written AND
+#       arrived before that. An unpacked archive gives its files the time they
+#       were packed, so by mtime alone a tool a job has just unpacked is years old.
 #
 # Never-fail design: `set -uo pipefail` but NO `set -e`; every removal is
 # guarded; the script always exits 0 so the timer can never red anything.
@@ -12,8 +14,9 @@
 # Managed roots (host-local; missing dirs are skipped silently):
 #   host /tmp, /var/tmp          — entries matching ci-* | pytest-of-*
 #   <scratch>/ci/tmp, <scratch>/ci/apptainer-tmp,
-#   <scratch>/runners — per-run tmp + apptainer tmp contents (files only)
-#   runner _work/_temp           — files only, never the tree itself
+#   <scratch>/runners — per-run tmp + apptainer tmp contents
+#   runner _work/_temp           — contents, never the folder itself
+#                                  (old files, then old folders left empty)
 #   docker builder cache         — `builder prune --filter until=168h`
 #   docker images                — `image prune -a --filter until=720h`
 #                                  (images referenced by ANY container,
@@ -32,6 +35,10 @@ DRY_RUN="${DRY_RUN:-0}"
 read -ra SCRATCH_LAYOUTS <<< "${CI_PRUNE_LAYOUTS:-/scratch/ywatanabe/ci /scratch/ywatanabe/runners}"
 read -ra HOST_TMPS <<< "${CI_PRUNE_HOST_TMPS:-/tmp /var/tmp}"
 
+# CI_PRUNE_NOW is for the tests.
+CUTOFF="@$((${CI_PRUNE_NOW:-$(date +%s)} - RETENTION_H * 3600))"
+OLD=(! -newermt "$CUTOFF" ! -newerct "$CUTOFF")
+
 log() { echo "ci-prune: $*"; }
 rm_one() { # $1 = path
     if [ "$DRY_RUN" = "1" ]; then
@@ -42,27 +49,45 @@ rm_one() { # $1 = path
 }
 
 prune_host_tmp() {
+    # Goes as a whole, so only when nothing at any depth in it is fresh.
     local root="$1" entry
     [ -d "$root" ] || return 0
     while IFS= read -r entry; do
         [ -n "$entry" ] || continue
+        [ -z "$(find "$entry" ! \( "${OLD[@]}" \) -print -quit 2>/dev/null)" ] || continue
         case "$(basename "$entry")" in
             ci-*|pytest-of-*) rm_one "$entry" ;;
         esac
     done < <(find "$root" -maxdepth 1 -mindepth 1 \
         \( -name 'ci-*' -o -name 'pytest-of-*' \) \
-        -mmin "+$((RETENTION_H * 60))" -print 2>/dev/null)
+        "${OLD[@]}" -print 2>/dev/null)
 }
 
 prune_scratch_contents() {
-    # files-only prune inside managed per-run tmp dirs; never the dirs.
-    local dir="$1" f
+    # Old files go one by one; a folder goes only when it is old AND empty, so
+    # an old folder with a fresh file deeper inside stays. The old folders are
+    # listed first, because removing a file makes its folder young again, and
+    # rmdir itself refuses a folder that got a new file in the meantime.
+    local dir="$1" d n entry files gone=0 act=(-delete) verb="removed"
+    local -a folders
     [ -d "$dir" ] || return 0
-    while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        rm_one "$f"
-    done < <(find "$dir" -mindepth 1 \
-        -mmin "+$((RETENTION_H * 60))" -print 2>/dev/null)
+    [ "$DRY_RUN" = "1" ] && act=() verb="would remove"
+    mapfile -d '' -t folders < <(find "$dir" -mindepth 1 -depth -type d "${OLD[@]}" -print0 2>/dev/null)
+    files=$(find "$dir" -mindepth 1 ! -type d "${OLD[@]}" "${act[@]}" -printf '%P\n' 2>/dev/null \
+        | cut -d/ -f1 | sort | uniq -c)
+    while read -r n entry; do
+        [ -n "$n" ] && log "$verb: $n old file(s) in $dir/$entry"
+    done <<< "$files"
+    [ "${#folders[@]}" -gt 0 ] || return 0
+    if [ "$DRY_RUN" = "1" ]; then
+        log "would remove, those that are empty by then: ${#folders[@]} old folder(s) in $dir"
+        return 0
+    fi
+    printf '%s\0' "${folders[@]}" | xargs -0 rmdir 2>/dev/null
+    for d in "${folders[@]}"; do
+        [ -d "$d" ] || gone=$((gone + 1))
+    done
+    log "removed: $gone old empty folder(s) in $dir"
 }
 
 prune_uv_cache() {
@@ -102,7 +127,7 @@ for layout in "${SCRATCH_LAYOUTS[@]}"; do
     prune_scratch_contents "$layout/tmp"
     prune_scratch_contents "$layout/apptainer-tmp"
     prune_uv_cache "$layout/uv-cache"
-    # runner job temp: files only, keep the tree for live jobs.
+    # runner job temp
     while IFS= read -r tempd; do
         [ -n "$tempd" ] || continue
         prune_scratch_contents "$tempd"

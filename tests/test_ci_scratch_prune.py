@@ -6,6 +6,7 @@ import fcntl
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -17,14 +18,19 @@ _TOOLS = (
     "basename",
     "bash",
     "cut",
+    "date",
     "env",
     "find",
     "getent",
     "id",
     "rm",
+    "rmdir",
+    "sort",
     "stat",
     "tail",
+    "uniq",
     "uv",
+    "xargs",
 )
 
 
@@ -110,6 +116,11 @@ def _prune(root, **extra):
     ).stdout
 
 
+def _in_days(days):
+    """A later clock for the script: when a file arrived cannot be set back."""
+    return str(int(time.time()) + days * 86400)
+
+
 def _files(folder):
     return sorted(str(path.relative_to(folder)) for path in folder.rglob("*"))
 
@@ -164,6 +175,78 @@ def test_old_runner_temp_files_still_go(layout):
     # Arrange
     old = layout / "runner/_work/_temp/left-behind.txt"
     # Act
-    _prune(layout)
+    _prune(layout, CI_PRUNE_NOW=_in_days(4))
     # Assert
     assert not old.exists()
+
+
+def test_a_fresh_file_deep_in_an_old_folder_stays(layout):
+    # Arrange
+    temp = layout / "runner/_work/_temp"
+    fresh = temp / "old-folder/deeper/fresh.txt"
+    fresh.parent.mkdir(parents=True)
+    (temp / "old-folder/old.txt").write_text("x")
+    fresh.write_text("x")
+    # Four days on, everything here is old; only this file is written later.
+    later = time.time() + 3 * 86400
+    os.utime(fresh, (later, later))
+    for path in (temp / "old-folder/old.txt", fresh.parent, temp / "old-folder"):
+        os.utime(path, (_OLD, _OLD))
+    # Act
+    _prune(layout, CI_PRUNE_NOW=_in_days(4))
+    # Assert
+    assert _files(temp) == [
+        "old-folder",
+        "old-folder/deeper",
+        "old-folder/deeper/fresh.txt",
+    ]
+
+
+def test_old_folders_go_once_nothing_is_left_in_them(layout):
+    # Arrange
+    temp = layout / "runner/_work/_temp"
+    (temp / "a/b c/empty").mkdir(parents=True)
+    (temp / "a/b c/old.txt").write_text("x")
+    # Act
+    _prune(layout, CI_PRUNE_NOW=_in_days(4))
+    # Assert
+    assert (temp.is_dir(), _files(temp)) == (True, [])
+
+
+def test_a_file_unpacked_just_now_stays_whatever_its_own_date(layout):
+    # Arrange
+    unpacked = layout / "runner/_work/_temp/tool/package.json"
+    unpacked.parent.mkdir()
+    unpacked.write_text("{}")
+    os.utime(unpacked, (_OLD, _OLD))
+    os.utime(unpacked.parent, (_OLD, _OLD))
+    # Act
+    _prune(layout)
+    # Assert
+    assert unpacked.exists()
+
+
+def test_dry_run_counts_old_files_and_removes_none(layout):
+    # Arrange
+    before = _files(layout)
+    # Act
+    said = _prune(layout, DRY_RUN="1", CI_PRUNE_NOW=_in_days(4))
+    # Assert
+    assert ("would remove: 1 old file(s) in" in said, _files(layout)) == (True, before)
+
+
+@pytest.mark.parametrize(("fresh", "stays"), [(True, True), (False, False)])
+def test_a_job_folder_in_tmp_goes_only_without_fresh_files(layout, fresh, stays):
+    # Arrange
+    folder = layout.parent / "host-tmp/ci-demo"
+    inside = folder / "deeper/file.txt"
+    inside.parent.mkdir(parents=True)
+    inside.write_text("x")
+    if fresh:
+        later = time.time() + 3 * 86400
+        os.utime(inside, (later, later))
+    os.utime(folder, (_OLD, _OLD))
+    # Act
+    _prune(layout, CI_PRUNE_NOW=_in_days(4))
+    # Assert
+    assert folder.exists() is stays
