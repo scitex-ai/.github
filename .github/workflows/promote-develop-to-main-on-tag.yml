@@ -1,8 +1,8 @@
 name: promote-develop-to-main-on-tag
 
 # ============================================================================
-# THE RELEASE PROMOTION REUSABLE — the tag -> CI -> auto-PR -> auto-merge
-# piece of the release model. Called by a leaf repo's release workflow on a
+# THE RELEASE PROMOTION REUSABLE — the tag -> CI -> wait for the PR's checks
+# -> auto-merge piece of the release model. Called by a leaf repo's release workflow on a
 # `v*` tag, BEFORE that workflow's own build/publish/release jobs run.
 #
 # It used to be called "reusable A", paired with a "reusable B" that would
@@ -59,12 +59,20 @@ name: promote-develop-to-main-on-tag
 #   1. ci      — run full CI on the TAGGED commit (calls the org pytest-matrix
 #                reusable). Nothing is promoted unless CI is green on the exact
 #                commit being released.
-#   2. promote — open a develop->main PR at that same commit and auto-merge it
-#                with a MERGE commit (NEVER squash). Merge-not-squash keeps the
+#   2. promote — take the open develop->main PR at that same commit, wait for
+#                its required checks, and merge it with a MERGE commit (NEVER
+#                squash). A MEMBER opens that PR before the tag is pushed: a PR
+#                opened by the workflow token starts no workflows, so the
+#                required CLA check would never report (#142, #172).
+#                Merge-not-squash keeps the
 #                tag's sha an ancestor of main, which is the precondition the
 #                caller's containment guard verifies before publishing. If a
 #                squash slips through anyway, that guard fails RED — this is
 #                the belt, the guard is the braces.
+#
+# CALLER PERMISSIONS: the calling job must grant `contents: write`,
+# `pull-requests: write`, `checks: read` and `statuses: read`. If one is
+# missing, GitHub refuses the caller's whole run at startup.
 #
 # ACTOR FEEDBACK: each job writes a repo+stage verdict into the run summary
 # the tag pusher (github.actor) sees; FLEET-HOOK markers show where a
@@ -175,8 +183,8 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # --------------------------------------------------------------------------
-  # PROMOTE — open develop->main PR at the tagged commit and auto-merge it
-  # with a MERGE commit. Only runs if `ci` succeeded.
+  # PROMOTE — wait for the checks of the open develop->main PR at the tagged
+  # commit, then merge it with a MERGE commit. Only runs if `ci` succeeded.
   # --------------------------------------------------------------------------
   promote:
     needs: [ci, runner-admission]
@@ -191,10 +199,19 @@ jobs:
       ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
           && fromJSON('["ubuntu-latest"]')
           || fromJSON(needs.runner-admission.outputs.runs_on) }}
-    timeout-minutes: 20
+    # One promotion at a time in the calling repository. A running one is never
+    # cancelled. GitHub keeps ONE waiting job per group: a third tag cancels the
+    # second one while that is still waiting.
+    concurrency:
+      group: promote-develop-to-main-${{ github.repository }}
+      cancel-in-progress: false
+    # Above the longest wait below (45 minutes).
+    timeout-minutes: 60
     permissions:
       contents: write
       pull-requests: write
+      checks: read
+      statuses: read
     steps:
       # FORK GUARD — MUST BE THE FIRST STEP, AHEAD OF actions/checkout, which is
       # what first puts fork-authored content on the node. `runs-on` above
@@ -256,13 +273,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Open + auto-merge develop -> main (MERGE commit, never squash)
+      - name: Wait for checks + auto-merge develop -> main (MERGE commit, never squash)
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DEV: ${{ inputs.develop-branch }}
           MAIN: ${{ inputs.main-branch }}
           TAG: ${{ steps.ver.outputs.version }}
+          CHECKS_REGISTER_TRIES: '5'
+          CHECKS_PAUSE_SECONDS: '60'
+          CHECKS_LIMIT_SECONDS: '2700'
         run: |
           set -euo pipefail
           git fetch --no-tags --prune origin "$DEV" "$MAIN"
@@ -280,16 +300,64 @@ jobs:
             exit 1
           fi
 
-          # Reuse an open PR if one already exists, else create it.
-          num="$(gh pr list --repo "$REPO" --base "$MAIN" --head "$DEV" --state open --json number --jq '.[0].number // empty')"
+          # Never create the PR here: GitHub starts no workflows for a PR that
+          # the workflow token opened, so its required CLA check never reports.
+          # `--head` also matches a fork's branch of the same name; skip those.
+          num="$(gh pr list --repo "$REPO" --base "$MAIN" --head "$DEV" --state open --limit 100 --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')"
           if [ -z "${num:-}" ]; then
-            num="$(gh pr create --repo "$REPO" --base "$MAIN" --head "$DEV" \
-                    --title "release: promote $DEV -> $MAIN ($TAG)" \
-                    --body "Automated promotion for release **$TAG**, opened by the org promote-develop-to-main-on-tag reusable after CI passed on the tagged commit. Merged with a MERGE commit so the tag's commit stays an ancestor of $MAIN — the caller's containment guard asserts exactly that before publishing." \
-                    | sed -nE 's#.*/pull/([0-9]+).*#\1#p')"
+            echo "::error::no open $DEV -> $MAIN pull request for $TAG. Do this: (1) open the pull request $DEV -> $MAIN from a member account; (2) wait until its required checks are green, including 'call / CLAssistant'; (3) run the failed job again."
+            exit 1
           fi
-          test -n "${num:-}" || { echo "::error::could not resolve a develop->main PR number for $TAG"; exit 1; }
           echo "promotion PR: #$num"
+
+          again="If it failed for an outside reason, run that check again, wait until it is green, then run the failed job again. If the code needs a repair, tag $TAG cannot be promoted any more: repair $DEV, then make a new version and a new tag."
+          gh_err="$(mktemp)"
+          api_errors=0
+          silent=0
+          SECONDS=0
+          # The checks alone are not enough: a required check that has not
+          # started yet is not in the list. GitHub knows all required names
+          # (branch protection and rulesets) and says BLOCKED until every one
+          # is green, so the merge waits for GitHub's own merge state.
+          while :; do
+            state=""
+            checks="$(timeout 60 gh pr checks "$num" --repo "$REPO" --required --json name,bucket --jq '.[] | .bucket + " " + .name' 2>"$gh_err" || true)"
+            if grep -Eq '^(fail|cancel) ' <<<"$checks"; then
+              echo "::error::a required check of PR #$num failed: $(grep -E '^(fail|cancel) ' <<<"$checks" | tr '\n' ';') Nothing was merged. $again"
+              exit 1
+            elif grep -q '^pending ' <<<"$checks"; then
+              state=PENDING
+            elif [ -n "$checks" ] || grep -Eq '^no (required )?checks reported' "$gh_err"; then
+              state="$(timeout 60 gh pr view "$num" --repo "$REPO" --json mergeStateStatus --jq .mergeStateStatus 2>"$gh_err" || true)"
+            fi
+            echo "PR #$num after ${SECONDS}s: merge state ${state:-unreadable}"
+            case "$state" in
+              CLEAN|UNSTABLE|HAS_HOOKS) break ;;
+              DIRTY|BEHIND|DRAFT)
+                echo "::error::GitHub cannot merge PR #$num (merge state: $state): DIRTY is a conflict, BEHIND means that $MAIN has commits that $DEV does not have, DRAFT is a draft. Nothing was merged. If $DEV must change, make a new version and a new tag."
+                exit 1 ;;
+              "") api_errors=$((api_errors + 1)) ;;
+              *) api_errors=0 ;;
+            esac
+            if [ "$api_errors" -ge 3 ]; then
+              echo "::error::GitHub API error: the state of PR #$num could not be read 3 times in a row: $(tr '\n' ' ' <"$gh_err") This says nothing about the checks. Nothing was merged. Run the failed job again later; for a 403, check that the caller grants 'checks: read' and 'statuses: read'."
+              exit 1
+            fi
+            if [ -z "$checks" ] && [ -n "$state" ]; then
+              silent=$((silent + 1))
+            else
+              silent=0
+            fi
+            if [ "$silent" -ge "$CHECKS_REGISTER_TRIES" ]; then
+              echo "::error::no required check started on PR #$num (merge state: $state). GitHub starts no checks on a pull request that a workflow token opened. Close it, open $DEV -> $MAIN from a member account, wait until its checks are green, including 'call / CLAssistant', then run the failed job again. If the checks are not the reason, look for a missing review."
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$CHECKS_LIMIT_SECONDS" ]; then
+              echo "::error::PR #$num was not ready after $CHECKS_LIMIT_SECONDS seconds (merge state: ${state:-unreadable}; checks: $(tr '\n' ';' <<<"$checks")). BLOCKED with green checks means that a required check never started or a review is missing. Nothing was merged. $again"
+              exit 1
+            fi
+            sleep "$CHECKS_PAUSE_SECONDS"
+          done
 
           # MERGE commit (NOT --squash, NOT --rebase): preserves the tag sha in
           # $MAIN history so the caller's containment guard passes. Honor normal

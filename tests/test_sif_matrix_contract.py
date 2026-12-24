@@ -798,8 +798,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # CI_LIGHT_RUNS_ON first; reverting it restores the captured bytes
             # (test_dev_original_docs_import_profile.py).
             "import-smoke.yml": "c6042d656fe83a92b4d29bd0b1fd7c2b0268af90d543c6d16107a0f2530f6e7c",
-            # Reviewed successor: same tag-bound normal merge; dated historical findings.
-            "promote-develop-to-main-on-tag.yml": "01263b9fb92bb6305260eb8b530db692b09d2eb5e7a85145ec2f129fc881dbaa",
+            # Reviewed successor: same tag-bound normal merge; it waits for the
+            # required checks of a PR that a member opened and never creates one
+            # (#142, #172; executed in test_tag_promotion_headguard.py).
+            "promote-develop-to-main-on-tag.yml": "e89e3431dcd8644c53c232aba1b4b9f59b858b76400df18b704b0a75d9985878",
             # Successor: per-job PostgreSQL port and validated DSN handoff.
             # All other parsed fields match the prior pin; the exact-body guard
             # remains in force. See test_pytest_postgres_port.py.
