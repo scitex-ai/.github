@@ -61,7 +61,8 @@ def test_actual_shell_exports_the_assigned_port(tmp_path, port):
     # Assert
     assert (completed.returncode, exported) == (
         0,
-        f"SCITEX_STORE_DSN=postgresql://scitex:scitex@127.0.0.1:{port}/scitex\n",
+        f"SCITEX_STORE_DSN=postgresql://scitex:scitex@127.0.0.1:{port}/scitex\n"
+        f"SCITEX_TEST_PG_DSN=postgresql://scitex:scitex@127.0.0.1:{port}/scitex\n",
     )
 
 

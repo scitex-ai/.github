@@ -240,3 +240,13 @@ def test_post_merge_gates_input_is_declared(workflow: dict) -> None:
         "callers cannot override auto-discovery — a repo whose gate names "
         "the deny-list misjudges would have no escape hatch"
     )
+
+
+def test_a_merge_never_passes_over_the_branch_rules():
+    # Arrange
+    root = Path(__file__).parents[1] / ".github" / "workflows"
+    text = (root / "auto-merge-to-develop.yml").read_text()
+    # Act
+    merges = [line for line in text.splitlines() if "gh pr merge " in line]
+    # Assert
+    assert [line for line in merges if "--admin" in line] == []

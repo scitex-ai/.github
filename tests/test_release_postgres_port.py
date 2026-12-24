@@ -57,10 +57,11 @@ def test_release_handoff_uses_the_allocated_port_and_service_credentials(
 ):
     # Arrange
     credentials = _job()["services"]["postgres"]["env"]
-    expected = (
-        f"{variable}=postgresql://{credentials['POSTGRES_USER']}:"
-        f"{credentials['POSTGRES_PASSWORD']}@127.0.0.1:{port}/{credentials['POSTGRES_DB']}\n"
+    address = (
+        f"postgresql://{credentials['POSTGRES_USER']}:"
+        f"{credentials['POSTGRES_PASSWORD']}@127.0.0.1:{port}/{credentials['POSTGRES_DB']}"
     )
+    expected = f"{variable}={address}\nSCITEX_TEST_PG_DSN={address}\n"
     # Act
     observed = _handoff(tmp_path, port, variable)
     # Assert

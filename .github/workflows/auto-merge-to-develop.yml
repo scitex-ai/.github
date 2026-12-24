@@ -140,7 +140,7 @@ jobs:
             [ "$base" = "develop" ] || { echo "skip #$pr (base=$base, not develop)"; continue; }
             draft=$(gh pr view "$pr" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null || echo true)
             [ "$draft" = "true" ] && continue
-            # SAFETY GATE (2026-07-22): admin-merge is opt-in via the
+            # SAFETY GATE (2026-07-22): merging is opt-in via the
             # `automerge-ok` label. Without it, an ungated body would merge
             # ANY green develop-PR the moment a third-party check suite
             # fires — the only thing preventing that historically was
@@ -220,10 +220,11 @@ jobs:
             if [ "$DRY_RUN" = "true" ]; then
               echo "DRY RUN: would merge #$pr -> develop ($n_total check(s) all green)"
               merges=$((merges + 1))
-            elif gh pr merge "$pr" --repo "$REPO" --merge --admin --delete-branch; then
+            elif gh pr merge "$pr" --repo "$REPO" --merge --delete-branch; then
               echo "MERGED #$pr -> develop ($n_total check(s) all green)"
               merges=$((merges + 1))
             else
+              # No --admin: what the branch rules refuse stays open for a person.
               echo "blocked #$pr"
             fi
           done

@@ -177,7 +177,10 @@ jobs:
             echo "::error::PostgreSQL service has no valid allocated host port." >&2
             exit 1
           fi
-          echo "${{ inputs.store_dsn_var }}=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" >> "$GITHUB_ENV"
+          # SCITEX_TEST_PG_DSN: the only name the store tests of scitex-dev accept.
+          for name in ${{ inputs.store_dsn_var }} SCITEX_TEST_PG_DSN; do
+            echo "$name=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" >> "$GITHUB_ENV"
+          done
       - name: Build locked frontend before release tests
         if: inputs.frontend_build_dir != ''
         working-directory: ${{ inputs.frontend_build_dir }}

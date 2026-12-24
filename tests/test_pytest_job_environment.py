@@ -113,6 +113,11 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     run = _without(install["run"], "#\n# --refresh asks", "uv venv --seed")
     run = _without(run, 'if [ -n "${KEPT_UV_CACHE:-}" ]; then\n  # Seal', "# kaleido")
     install["run"] = run.replace('"${refresh[@]}" ', "")
+    # The second name of the test database is reverted: one line, as before.
+    store = next(s for s in steps if s.get("name") == "Point the store at the service container")
+    address = "postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex"
+    before, _ = store["run"].split("# SCITEX_TEST_PG_DSN says")
+    store["run"] = f'{before}echo "SCITEX_STORE_DSN={address}" \\\n  >> "$GITHUB_ENV"\n'
     # Act
     steps.remove(stage)
     workflow["on"] = workflow.pop(True)
