@@ -23,7 +23,11 @@ from pathlib import Path
 
 RELEASE_WORKFLOW = ".github/workflows/pypi-publish-and-github-release-on-tag.yml"
 SOURCE = "https://raw.githubusercontent.com/scitex-ai/.github"
-SHARED = "scitex-ai/.github/.github/workflows/"
+# A call written in another YAML form than CALL; text inside a script is neither.
+OTHER_CALL = re.compile(
+    r"(?:(?:^|[{,])\s*(?:-\s+)?['\"]?uses['\"]?\s*:.*|^\s*['\"]?)"
+    r"scitex-ai/\.github/\.github/workflows/"
+)
 CALL = re.compile(
     r"^\s*(?:-\s+)?uses:\s*(['\"]?)"
     r"(?:\./(?P<local>\.github/workflows/[\w.-]+)"
@@ -68,7 +72,7 @@ def calls(text, name):
         match = CALL.match(line)
         if match:
             found.append((match["local"] or match["shared"], match["ref"]))
-        elif SHARED in line:
+        elif OTHER_CALL.search(line):
             raise CannotCheck(f"{name}: this call was not understood: {line.strip()}")
     return found
 

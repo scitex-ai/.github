@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from check_release_script_values import expected_values  # noqa: E402
+from check_release_script_values import calls, expected_values  # noqa: E402
 
 WORKFLOWS = ROOT / ".github/workflows"
 COMMIT = "a" * 40
@@ -199,6 +199,39 @@ def test_call_in_an_unknown_form_is_not_a_pass(package):
     result = _run(package)
     # Assert
     assert (result.returncode, "was not understood" in result.stdout) == (2, True)
+
+
+def test_a_call_named_only_in_script_text_is_not_a_call(package):
+    # Arrange: pytest-matrix.yml prints such a line in an error message.
+    text = '      - run: echo "uses: scitex-ai/.github/.github/workflows/x.yml@main"\n'
+    release = package[0] / RELEASE
+    release.write_text(release.read_text() + text)
+    # Act
+    result = _run(package)
+    # Assert
+    assert (result.returncode, "7 of 7 scripts equal" in result.stdout) == (0, True)
+
+
+def test_calls_in_every_shared_workflow_are_understood():
+    # Arrange
+    files = sorted(WORKFLOWS.glob("*.yml"))
+    # Act
+    found = {
+        p.name: {
+            f"scitex-ai/.github/{path}@{ref}" if ref else f"./{path}"
+            for path, ref in calls(p.read_text(), p.name)
+        }
+        for p in files
+    }
+    # Assert
+    assert found == {
+        p.name: {
+            job["uses"]
+            for job in yaml.safe_load(p.read_text())["jobs"].values()
+            if "uses" in job
+        }
+        for p in files
+    }
 
 
 @pytest.mark.parametrize("package_id", LEAF_PACKAGES)
