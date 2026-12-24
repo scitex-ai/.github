@@ -801,7 +801,7 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Reviewed successor: same tag-bound normal merge; it waits for the
             # required checks of a PR that a member opened and never creates one
             # (#142, #172; executed in test_tag_promotion_headguard.py).
-            "promote-develop-to-main-on-tag.yml": "e5747e6b5e75861b7ee058292d2adac445da2b8872a1caaf1a990c2f4fd3db39",
+            "promote-develop-to-main-on-tag.yml": "e89e3431dcd8644c53c232aba1b4b9f59b858b76400df18b704b0a75d9985878",
             # Successor: per-job PostgreSQL port and validated DSN handoff.
             # All other parsed fields match the prior pin; the exact-body guard
             # remains in force. See test_pytest_postgres_port.py.

@@ -95,8 +95,10 @@ The shared helper keeps tag CI upstream of promotion and uses
 Normal required reviews and checks still apply; a blocked merge stops the
 release rather than bypassing protection. Before the merge it waits, at most
 45 minutes, for the required checks. If the pull request is missing, or a check
-is red or does not finish, the job stops with the steps to take; run the failed
-job again afterwards. If the tag is already contained
+is red or does not finish, the job stops with the steps to take. A check that
+failed for an outside reason can be run again, and then the failed job. A real
+repair is a new commit on `develop`, so it needs a new version and a new tag.
+Only one promotion runs at a time in a repository. If the tag is already contained
 in `main`, promotion skips even when `develop` has advanced. Otherwise,
 `develop` must equal the qualified tag before the PR is used; the
 expected-head merge also refuses a later race. The merged result must still

@@ -199,7 +199,13 @@ jobs:
       ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
           && fromJSON('["ubuntu-latest"]')
           || fromJSON(needs.runner-admission.outputs.runs_on) }}
-    # Above the longest wait below: 5 minutes to register + 45 to finish.
+    # One promotion at a time in the calling repository. A running one is never
+    # cancelled. GitHub keeps ONE waiting job per group: a third tag cancels the
+    # second one while that is still waiting.
+    concurrency:
+      group: promote-develop-to-main-${{ github.repository }}
+      cancel-in-progress: false
+    # Above the longest wait below (45 minutes).
     timeout-minutes: 60
     permissions:
       contents: write
@@ -274,9 +280,9 @@ jobs:
           DEV: ${{ inputs.develop-branch }}
           MAIN: ${{ inputs.main-branch }}
           TAG: ${{ steps.ver.outputs.version }}
-          CHECKS_REGISTER_TRIES: '30'
-          CHECKS_REGISTER_PAUSE: '10'
-          CHECKS_LIMIT: 45m
+          CHECKS_REGISTER_TRIES: '5'
+          CHECKS_PAUSE_SECONDS: '60'
+          CHECKS_LIMIT_SECONDS: '2700'
         run: |
           set -euo pipefail
           git fetch --no-tags --prune origin "$DEV" "$MAIN"
@@ -296,43 +302,62 @@ jobs:
 
           # Never create the PR here: GitHub starts no workflows for a PR that
           # the workflow token opened, so its required CLA check never reports.
-          num="$(gh pr list --repo "$REPO" --base "$MAIN" --head "$DEV" --state open --json number --jq '.[0].number // empty')"
+          # `--head` also matches a fork's branch of the same name; skip those.
+          num="$(gh pr list --repo "$REPO" --base "$MAIN" --head "$DEV" --state open --limit 100 --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')"
           if [ -z "${num:-}" ]; then
             echo "::error::no open $DEV -> $MAIN pull request for $TAG. Do this: (1) open the pull request $DEV -> $MAIN from a member account; (2) wait until its required checks are green, including 'call / CLAssistant'; (3) run the failed job again."
             exit 1
           fi
           echo "promotion PR: #$num"
 
-          # Required checks appear some time after the PR is opened.
-          checks_err="$(mktemp)"
-          required=""
-          for _ in $(seq "$CHECKS_REGISTER_TRIES"); do
-            required="$(gh pr checks "$num" --repo "$REPO" --required --json name --jq '.[].name' 2>"$checks_err" || true)"
-            [ -z "$required" ] || break
-            sleep "$CHECKS_REGISTER_PAUSE"
-          done
-          if [ -n "$required" ]; then
-            rc=0
-            timeout "$CHECKS_LIMIT" gh pr checks "$num" --repo "$REPO" --required --watch --fail-fast || rc=$?
-            if [ "$rc" -eq 124 ]; then
-              echo "::error::the required checks of PR #$num did not finish in $CHECKS_LIMIT. Nothing was merged. Wait until they are green, then run the failed job again."
+          again="If it failed for an outside reason, run that check again, wait until it is green, then run the failed job again. If the code needs a repair, tag $TAG cannot be promoted any more: repair $DEV, then make a new version and a new tag."
+          gh_err="$(mktemp)"
+          api_errors=0
+          silent=0
+          SECONDS=0
+          # The checks alone are not enough: a required check that has not
+          # started yet is not in the list. GitHub knows all required names
+          # (branch protection and rulesets) and says BLOCKED until every one
+          # is green, so the merge waits for GitHub's own merge state.
+          while :; do
+            state=""
+            checks="$(timeout 60 gh pr checks "$num" --repo "$REPO" --required --json name,bucket --jq '.[] | .bucket + " " + .name' 2>"$gh_err" || true)"
+            if grep -Eq '^(fail|cancel) ' <<<"$checks"; then
+              echo "::error::a required check of PR #$num failed: $(grep -E '^(fail|cancel) ' <<<"$checks" | tr '\n' ';') Nothing was merged. $again"
               exit 1
-            elif [ "$rc" -ne 0 ]; then
-              echo "::error::a required check of PR #$num failed (exit $rc). Nothing was merged. Repair it, wait until the checks are green, then run the failed job again."
+            elif grep -q '^pending ' <<<"$checks"; then
+              state=PENDING
+            elif [ -n "$checks" ] || grep -Eq '^no (required )?checks reported' "$gh_err"; then
+              state="$(timeout 60 gh pr view "$num" --repo "$REPO" --json mergeStateStatus --jq .mergeStateStatus 2>"$gh_err" || true)"
+            fi
+            echo "PR #$num after ${SECONDS}s: merge state ${state:-unreadable}"
+            case "$state" in
+              CLEAN|UNSTABLE|HAS_HOOKS) break ;;
+              DIRTY|BEHIND|DRAFT)
+                echo "::error::GitHub cannot merge PR #$num (merge state: $state): DIRTY is a conflict, BEHIND means that $MAIN has commits that $DEV does not have, DRAFT is a draft. Nothing was merged. If $DEV must change, make a new version and a new tag."
+                exit 1 ;;
+              "") api_errors=$((api_errors + 1)) ;;
+              *) api_errors=0 ;;
+            esac
+            if [ "$api_errors" -ge 3 ]; then
+              echo "::error::GitHub API error: the state of PR #$num could not be read 3 times in a row: $(tr '\n' ' ' <"$gh_err") This says nothing about the checks. Nothing was merged. Run the failed job again later; for a 403, check that the caller grants 'checks: read' and 'statuses: read'."
               exit 1
             fi
-          else
-            # A repo without required checks has nothing to wait for.
-            state="$(gh pr view "$num" --repo "$REPO" --json mergeStateStatus --jq .mergeStateStatus)"
-            case "$state" in
-              CLEAN|UNSTABLE|HAS_HOOKS)
-                echo "PR #$num has no required checks (merge state: $state)." ;;
-              *)
-                cat "$checks_err" >&2
-                echo "::error::no required check started on PR #$num (merge state: $state). GitHub starts no checks on a pull request that a workflow token opened. Close it, open $DEV -> $MAIN from a member account, wait until its checks are green, including 'call / CLAssistant', then run the failed job again."
-                exit 1 ;;
-            esac
-          fi
+            if [ -z "$checks" ] && [ -n "$state" ]; then
+              silent=$((silent + 1))
+            else
+              silent=0
+            fi
+            if [ "$silent" -ge "$CHECKS_REGISTER_TRIES" ]; then
+              echo "::error::no required check started on PR #$num (merge state: $state). GitHub starts no checks on a pull request that a workflow token opened. Close it, open $DEV -> $MAIN from a member account, wait until its checks are green, including 'call / CLAssistant', then run the failed job again. If the checks are not the reason, look for a missing review."
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$CHECKS_LIMIT_SECONDS" ]; then
+              echo "::error::PR #$num was not ready after $CHECKS_LIMIT_SECONDS seconds (merge state: ${state:-unreadable}; checks: $(tr '\n' ';' <<<"$checks")). BLOCKED with green checks means that a required check never started or a review is missing. Nothing was merged. $again"
+              exit 1
+            fi
+            sleep "$CHECKS_PAUSE_SECONDS"
+          done
 
           # MERGE commit (NOT --squash, NOT --rebase): preserves the tag sha in
           # $MAIN history so the caller's containment guard passes. Honor normal
