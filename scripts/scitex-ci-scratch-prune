@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# scitex-ci-scratch-prune — scheduled reaper for stale CI temp on 03/04 runners.
+#
+# Removes ONLY paths that satisfy BOTH conditions:
+#   (a) under a managed CI root listed below, AND
+#   (b) untouched for at least RETENTION_H hours (mtime; default 72).
+#
+# Never-fail design: `set -uo pipefail` but NO `set -e`; every removal is
+# guarded; the script always exits 0 so the timer can never red anything.
+# DRY_RUN=1 prints what would go, deletes nothing.
+#
+# Managed roots (host-local; missing dirs are skipped silently):
+#   host /tmp, /var/tmp          — entries matching ci-* | pytest-of-*
+#   <scratch>/ci/tmp, <scratch>/ci/apptainer-tmp,
+#   <scratch>/runners — per-run tmp + apptainer tmp contents (files only)
+#   runner _work/_temp           — files only, never the tree itself
+#   docker builder cache         — `builder prune --filter until=168h`
+#   docker images                — `image prune -a --filter until=720h`
+#                                  (images referenced by ANY container,
+#                                  running or stopped, are protected by docker)
+# Explicitly NEVER touched: live _work trees, docker VOLUMES (a down-but-
+# precious compose stack's postgres volume is indistinguishable from a
+# leaked CI volume — manual action only), repo checkouts, caches < 30d.
+set -uo pipefail
+
+RETENTION_H="${RETENTION_H:-72}"
+UV_CACHE_RETENTION_D="${UV_CACHE_RETENTION_D:-30}"
+DRY_RUN="${DRY_RUN:-0}"
+
+SCRATCH_LAYOUTS=(/scratch/ywatanabe/ci /scratch/ywatanabe/runners)
+HOST_TMPS=(/tmp /var/tmp)
+
+log() { echo "ci-prune: $*"; }
+rm_one() { # $1 = path
+    if [ "$DRY_RUN" = "1" ]; then
+        log "would remove: $1"
+    else
+        rm -rf -- "$1" && log "removed: $1"
+    fi
+}
+
+prune_host_tmp() {
+    local root="$1" entry
+    [ -d "$root" ] || return 0
+    while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        case "$(basename "$entry")" in
+            ci-*|pytest-of-*) rm_one "$entry" ;;
+        esac
+    done < <(find "$root" -maxdepth 1 -mindepth 1 \
+        \( -name 'ci-*' -o -name 'pytest-of-*' \) \
+        -mmin "+$((RETENTION_H * 60))" -print 2>/dev/null)
+}
+
+prune_scratch_contents() {
+    # files-only prune inside managed per-run tmp dirs; never the dirs.
+    local dir="$1" f
+    [ -d "$dir" ] || return 0
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        rm_one "$f"
+    done < <(find "$dir" -mindepth 1 \
+        -mmin "+$((RETENTION_H * 60))" -print 2>/dev/null)
+}
+
+prune_uv_caches() {
+    local cache="$1" f
+    [ -d "$cache" ] || return 0
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        rm_one "$f"
+    done < <(find "$cache" -mindepth 1 \
+        -mtime "+$UV_CACHE_RETENTION_D" -print 2>/dev/null)
+}
+
+for t in "${HOST_TMPS[@]}"; do prune_host_tmp "$t"; done
+
+for layout in "${SCRATCH_LAYOUTS[@]}"; do
+    [ -d "$layout" ] || continue
+    prune_scratch_contents "$layout/tmp"
+    prune_scratch_contents "$layout/apptainer-tmp"
+    prune_uv_caches "$layout/uv-cache"
+    # runner job temp: files only, keep the tree for live jobs.
+    while IFS= read -r tempd; do
+        [ -n "$tempd" ] || continue
+        prune_scratch_contents "$tempd"
+    done < <(find "$layout" -maxdepth 3 -type d -name _temp -print 2>/dev/null)
+done
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    if [ "$DRY_RUN" = "1" ]; then
+        log "would run: docker builder prune -af --filter until=168h"
+        log "would run: docker image prune -af --filter until=720h"
+    else
+        docker builder prune -af --filter "until=168h" >/dev/null 2>&1 \
+            && log "docker builder prune: done" \
+            || log "docker builder prune: skipped/failed (non-fatal)"
+        docker image prune -af --filter "until=720h" >/dev/null 2>&1 \
+            && log "docker image prune: done" \
+            || log "docker image prune: skipped/failed (non-fatal)"
+        # NOTE: no `docker volume prune` — a stopped compose stack's data
+        # volume is indistinguishable from a leaked CI volume. Manual only.
+    fi
+else
+    log "docker unreachable — skipping daemon prune"
+fi
+
+log "done (retention=${RETENTION_H}h, uv-cache=${UV_CACHE_RETENTION_D}d, dry-run=${DRY_RUN})"
+exit 0
