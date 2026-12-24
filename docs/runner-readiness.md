@@ -96,6 +96,11 @@ host keeps its own measured Apptainer runtime and receipt:
 | scitex-compute-01 | 1.5.5 (`5dc04ef6…`) | `dev-apptainer-1.5.5-compute-01-20261203.json` | `writer-apptainer-1.5.5-compute-01-20261203.json` |
 | scitex-compute-04 | 1.5.3 (`7bdb501f…`) | `dev-apptainer-1.5.3-compute-04-20261203.json` | `writer-apptainer-1.5.3-compute-04-20261203.json` |
 
+The Writer receipts were measured with the release script `release-identity.py` of
+2.59 (`78356b2d…`). The registered value is the one of 2.60 (`0ea7127f…`), which also
+checks the workspace template in the wheel; the change was reviewed, not measured
+again. The first release of 2.60 runs all three suites and the build with it.
+
 `runs-on` labels are AND-only, so routing uses one capability label that only
 this host set carries: `scitex-sif-dev-writer`, on runners 1124–1126
 (compute-01) and 982, 1059–1064 (compute-04). The plan carries `runtimes`

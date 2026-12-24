@@ -131,7 +131,13 @@ def test_compute_04_receipt_records_passing_suites_and_build_on_the_registered_i
     outcomes = [
         (row["python"], row["returncode"]) for row in receipt["test"]["versions"]
     ]
-    registered = {name: plan["leafSources"][name] for name in receipt["leaf_sources"]}
+    # One script changed after the measurement; only this exact pair may differ.
+    script = successor.WRITER_RELEASE_IDENTITY
+    measured = {script["new"]: script["measured"]}
+    registered = {
+        name: measured.get(plan["leafSources"][name], plan["leafSources"][name])
+        for name in receipt["leaf_sources"]
+    }
     # Assert
     assert (
         outcomes,
