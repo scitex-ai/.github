@@ -45,6 +45,7 @@ HOSTED_ONLY = {"test-summary"}
 # Declared seam: the job-owned HOME step (scripts/job-home.sh) is added ahead
 # of checkout and is reversed by its exact `uses` before comparing bodies.
 JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home@main"
+TEST_DATABASE_IN_MEMORY = "--tmpfs /var/lib/postgresql/data:rw,size=2g "
 DEV_SOURCE_PREAMBLE = (
     "set --\n"
     "if [ -f requirements-dev-source.txt ]; then\n"
@@ -99,6 +100,13 @@ def restored_jobs(original, candidate, name):
             assert changed["run"].count(' "$@"') == 1
             changed["run"] = changed["run"].replace(DEV_SOURCE_PREAMBLE, "", 1)
             changed["run"] = changed["run"].replace(' "$@"', "", 1)
+        if "postgres" in job.get("services", {}):
+            # Reviewed successor: the throwaway database lives in memory.
+            service = job["services"]["postgres"]
+            assert service["options"].count(TEST_DATABASE_IN_MEMORY) == 1
+            service["options"] = service["options"].replace(
+                TEST_DATABASE_IN_MEMORY, "", 1
+            )
         if name == "hub-cli-import-smoke.yml":
             setup = next(
                 index

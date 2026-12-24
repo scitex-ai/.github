@@ -35,7 +35,7 @@ jobs:
           POSTGRES_PASSWORD: scitex_test_pass
         ports:
         - 5432
-        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        options: --tmpfs /var/lib/postgresql/data:rw,size=2g --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
     - name: Refuse to run fork-authored code on self-hosted infrastructure
       if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && runner.environment
