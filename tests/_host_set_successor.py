@@ -87,6 +87,14 @@ DEV_PLAN = (
 """,
 )
 
+# Reviewed change of one release script, scitex-writer 2.60 (a7d29daa): the wheel
+# also carries the workspace template, and the script checks its files and links.
+# The receipts of 2026-12-03 keep the value they were measured with.
+WRITER_RELEASE_IDENTITY = {
+    "new": "0ea7127fadb9b21d3833b7dfcf3a210df9ca4be0b5461469a96583295804cc2f",
+    "measured": "78356b2d918a8973c3492e2097212f0736c2da521cfb57bf458f29512ce0af05",
+}
+
 WRITER_TEXT = [
     (
         """            // sha256). Writer is also qualified on compute-04, which runs Apptainer
@@ -155,6 +163,8 @@ def revert_ci_sif_matrix(text):
 
 def revert_leaf_release_sif(text):
     """Undo the successor in leaf-release-sif.yml (Writer registration and native job)."""
+    script = WRITER_RELEASE_IDENTITY
+    text = _swap(text, script["new"], script["measured"], 1)
     for new, old in WRITER_TEXT:
         text = _swap(text, new, old, 1)
     return _steps(text, 1, 2)
