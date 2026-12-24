@@ -821,7 +821,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # In-memory postgres successor: the service's data directory is a
             # capped tmpfs (test_pytest_postgres_port.py); reverting that one
             # option restores the prior body (test_pytest_job_environment.py).
-            "pytest-matrix.yml": "9f93482fe476a48fb66978da07ce2ca3553ad2dafc96f17ca240da59813da8b5",
+            # Kept uv cache successor: a self-hosted runner keeps one sealed cache
+            # (test_pytest_kept_uv_cache.py); reverting it restores the prior
+            # body (test_pytest_job_environment.py).
+            "pytest-matrix.yml": "eafa0c508beb3a9ad7b474982a37bb6d717531cb67144b996459cf5ca367a976",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and

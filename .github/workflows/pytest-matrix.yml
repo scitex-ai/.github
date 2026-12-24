@@ -453,6 +453,9 @@ jobs:
           # Runner services may inherit a shared UV_CACHE_DIR with stale archive
           # links. Never reuse, prune or delete that shared state in a test job.
           # mktemp isolates concurrent legs and reruns; runner.temp owns cleanup.
+          # Stale, because a host timer deletes single old files inside its
+          # archive-v0. Everything a job runs uses the private cache; only the
+          # install step below switches to the cache the runner keeps.
           umask 077
           cache=$(mktemp -d "${RUNNER_TEMP:?}/scitex-pytest-uv.XXXXXXXX")
           printf 'UV_CACHE_DIR=%s\n' "$cache" >> "${GITHUB_ENV:?}"
@@ -614,8 +617,99 @@ jobs:
             exit 1
           fi
           printf 'Job-owned environment staged at %s; .venv commands are retained\n' "$job_venv"
+      - name: Claim the uv cache this runner keeps
+        id: kept-uv-cache
+        if: runner.environment == 'self-hosted'
+        env:
+          KEEP_ON: ${{ vars.CI_KEEP_UV_CACHE }}
+          MAX_GB: 30
+          MAX_DISK_PERCENT: 90
+        run: |
+          set -euo pipefail
+          # WHY: with an empty cache each job wrote its whole environment again
+          # (scitex-python: 12.7 GB, 255 s; with a kept cache 0.1 GB, 7-22 s).
+          #
+          # WHERE: organization variable CI_KEEP_UV_CACHE. Unset or `false` is
+          # nowhere, `scitex-ci-04,scitex-ci-04-03` is these runners by their
+          # exact names, `true` is everywhere.
+          #
+          # ONE USER AT A TIME: a runner runs one job at a time, but a stopped job
+          # can leave a process behind. The install step holds a lock which every
+          # process it starts inherits; while one of them lives, other jobs use
+          # their private cache. The claim (the name of our listing) shows the
+          # install step that no other job took the cache over in between.
+          #
+          # SAFETY: uv hard-links the cache into .venv, so a test that writes
+          # into an installed file changes the cache too. The install step
+          # therefore seals the cache (size, mode, time and name of every file)
+          # before any test runs, and a cache that differs from its seal, or has
+          # none because the job was stopped while installing, is thrown away.
+          #
+          # EMPTY IT BY HAND, at any time, on the runner's host:
+          #     rm <runner folder>/_work/_scitex-uv-cache.seal
+          # The next job then starts with an empty cache (a job that is just
+          # installing writes the seal again: then repeat it).
+          #
+          # The folder is beside _temp, not in it: host timers and the runner
+          # empty _temp, and `scitex-storage runners prune` skips `_*` names.
+          work=$(dirname "$(realpath -e "${RUNNER_TEMP:?}")")
+          cache="$work/_scitex-uv-cache"
+          seal="$cache.seal"
+          keep=no
+          if [ "$KEEP_ON" = true ] \
+              || tr -d ' ' <<< "$KEEP_ON" | tr ',' '\n' | grep -Fx -- "${RUNNER_NAME:?}" > /dev/null; then
+            keep=yes
+          fi
+          if [ "$keep" = no ] && [ ! -d "$cache" ]; then
+            exit 0
+          fi
+          exec 9> "$cache.lock"
+          if ! flock -n 9; then
+            echo '::notice title=kept uv cache in use::a process of another job still holds it; this job uses its private cache'
+            exit 0
+          fi
+          found=$(mktemp "$RUNNER_TEMP/scitex-uv-seal.XXXXXXXX")
+          why=''
+          disk=$(df --output=pcent "$work" | tail -n 1 | tr -dc 0-9)
+          if [ -d "$cache" ]; then
+            find "$cache" ! -type d -printf '%s %m %T@ %P %l\n' | LC_ALL=C sort > "$found"
+            size=$(awk '{ sum += $1 } END { printf "%d", sum / 1e9 }' "$found")
+            if [ "$keep" = no ]; then
+              why='CI_KEEP_UV_CACHE does not name this runner'
+            elif [ ! -f "$seal" ]; then
+              why='it has no seal'
+            elif ! cmp -s "$seal" "$found"; then
+              why='files changed after the seal'
+              diff "$seal" "$found" | head -n 10 || true
+            elif [ "$size" -ge "$MAX_GB" ]; then
+              why="it holds $size GB, the limit is $MAX_GB"
+            elif [ "$disk" -ge "$MAX_DISK_PERCENT" ]; then
+              why="the disk is $disk % full"
+            fi
+          fi
+          # From here until the install step seals it again, it is not trusted.
+          rm -f -- "$seal"
+          if [ -n "$why" ]; then
+            echo "::notice title=uv cache emptied::$why"
+            old=$(mktemp -d "$RUNNER_TEMP/scitex-uv-old.XXXXXXXX")
+            mv -- "$cache" "$old/"
+            rm -rf -- "$old"
+            : > "$found"
+          fi
+          if [ "$keep" = no ]; then
+            exit 0
+          fi
+          if [ "$disk" -ge "$MAX_DISK_PERCENT" ]; then
+            echo "::notice title=no uv cache kept::the disk is $disk % full; this job uses its private cache"
+            exit 0
+          fi
+          mkdir -p "$cache"
+          printf '%s\n' "$found" > "$cache.claim"
+          printf 'path=%s\nclaim=%s\n' "$cache" "$found" >> "${GITHUB_OUTPUT:?}"
       - name: Install (.[all,dev]) + pytest
         env:
+          KEPT_UV_CACHE: ${{ steps.kept-uv-cache.outputs.path }}
+          KEPT_UV_CLAIM: ${{ steps.kept-uv-cache.outputs.claim }}
           DEPENDENCY_GROUP: ${{ inputs.dependency_group }}
           CI_XDIST_WORKERS: ${{ inputs.xdist_workers || vars.CI_XDIST_WORKERS }}
         run: |
@@ -629,6 +723,23 @@ jobs:
           # Caught by scitex-hub PR #433 — its pip-install e2e gate proves
           # the production `pip_install_user_app` argv shape and went red
           # on exactly this.
+          #
+          # --refresh asks the package index again. Without it a kept cache
+          # answers from the last job's copy for some minutes, and a sibling
+          # package released just now would be tested in its older version.
+          private_cache="${UV_CACHE_DIR:-}"
+          refresh=()
+          if [ -n "${KEPT_UV_CACHE:-}" ]; then
+            # Held until the last process started by this step has ended.
+            exec 9> "$KEPT_UV_CACHE.lock"
+            if flock -n 9 && [ "$(cat "$KEPT_UV_CACHE.claim")" = "$KEPT_UV_CLAIM" ]; then
+              export UV_CACHE_DIR="$KEPT_UV_CACHE"
+              refresh=(--refresh)
+            else
+              echo '::notice title=kept uv cache in use::another job took it over; this job uses its private cache'
+              KEPT_UV_CACHE=''
+            fi
+          fi
           uv venv --seed --python ${{ matrix.python-version }} .venv
           if [ -n "${DEPENDENCY_GROUP}" ]; then
             # THE EXTRA AND THE GROUP ARE ORTHOGONAL — `[all]` is the RUNTIME
@@ -647,11 +758,11 @@ jobs:
             # NO `||` chain: the caller named this group explicitly, so a
             # failure is a real defect in their pyproject and must be reported
             # as one.
-            uv pip install --python .venv/bin/python -e ".[all]" --group "${DEPENDENCY_GROUP}"
+            uv pip install --python .venv/bin/python "${refresh[@]}" -e ".[all]" --group "${DEPENDENCY_GROUP}"
           else
             # A failed full install is fatal, including cache/network failures.
             # Never certify a reduced runtime graph by dropping [all] or [dev].
-            uv pip install --python .venv/bin/python -e ".[all,dev]"
+            uv pip install --python .venv/bin/python "${refresh[@]}" -e ".[all,dev]"
           fi
           # A successful installer must also provide the declared toolchain.
           # An unknown extra may only warn, so retain this explicit verification.
@@ -675,6 +786,21 @@ jobs:
           # `-n` was silently unavailable in most repos. Installing it here makes
           # the flag below work for every caller regardless of its extras.
           uv pip install --python .venv/bin/python "pytest-xdist>=3.0.0"
+          if [ -n "${KEPT_UV_CACHE:-}" ]; then
+            # Seal the kept cache before anything installed can run, and keep it
+            # out of the tests' reach. Same listing as in the claim step.
+            # uv only adds packages: one that was there at the claim and is now
+            # different was changed by a process that outlived its own job.
+            now="$KEPT_UV_CLAIM.now"
+            find "$KEPT_UV_CACHE" ! -type d -printf '%s %m %T@ %P %l\n' | LC_ALL=C sort > "$now"
+            if LC_ALL=C comm -23 "$KEPT_UV_CLAIM" "$now" | grep ' archive-v'; then
+              echo '::error title=kept uv cache changed during the install::a process left by another job wrote into it, so this environment cannot be trusted. Run the job again.'
+              exit 1
+            fi
+            mv -- "$now" "$KEPT_UV_CACHE.seal"
+            export UV_CACHE_DIR="${private_cache:?}"
+          fi
+          unset KEPT_UV_CACHE KEPT_UV_CLAIM
           # kaleido/plotly image export needs Chrome; install best-effort (no-op for non-plotly repos)
           yes | .venv/bin/plotly_get_chrome >/dev/null 2>&1 || true
           # .venv/bin on PATH so console-scripts installed into the venv are
