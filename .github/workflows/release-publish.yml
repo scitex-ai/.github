@@ -128,7 +128,9 @@ jobs:
           POSTGRES_DB: scitex
         ports:
           - 5432
+        # In memory: thrown away with the job (same as pytest-matrix.yml).
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U scitex"
           --health-interval 5s
           --health-timeout 5s
