@@ -18,17 +18,19 @@
 #   docker images                — `image prune -a --filter until=720h`
 #                                  (images referenced by ANY container,
 #                                  running or stopped, are protected by docker)
+#   <scratch>/ci/uv-cache        — by `uv cache prune` only, see prune_uv_cache
 # Explicitly NEVER touched: live _work trees, docker VOLUMES (a down-but-
 # precious compose stack's postgres volume is indistinguishable from a
-# leaked CI volume — manual action only), repo checkouts, caches < 30d.
+# leaked CI volume — manual action only), repo checkouts, single files inside a uv cache.
 set -uo pipefail
 
 RETENTION_H="${RETENTION_H:-72}"
-UV_CACHE_RETENTION_D="${UV_CACHE_RETENTION_D:-30}"
+UV_LOCK_TIMEOUT_S="${UV_LOCK_TIMEOUT_S:-300}"
 DRY_RUN="${DRY_RUN:-0}"
 
-SCRATCH_LAYOUTS=(/scratch/ywatanabe/ci /scratch/ywatanabe/runners)
-HOST_TMPS=(/tmp /var/tmp)
+# The two CI_PRUNE_* lists (separated by blanks) are for the tests.
+read -ra SCRATCH_LAYOUTS <<< "${CI_PRUNE_LAYOUTS:-/scratch/ywatanabe/ci /scratch/ywatanabe/runners}"
+read -ra HOST_TMPS <<< "${CI_PRUNE_HOST_TMPS:-/tmp /var/tmp}"
 
 log() { echo "ci-prune: $*"; }
 rm_one() { # $1 = path
@@ -63,14 +65,34 @@ prune_scratch_contents() {
         -mmin "+$((RETENTION_H * 60))" -print 2>/dev/null)
 }
 
-prune_uv_caches() {
-    local cache="$1" f
+prune_uv_cache() {
+    # NEVER delete single files in here. uv does not notice a missing file: it
+    # reports success and installs a broken package (measured 2026-12-24 with
+    # numpy/__init__.py). Only uv knows which entries nothing refers to, and
+    # only uv takes the lock that running installs hold. It runs as the owner
+    # of the cache, so no file in it ends up owned by root.
+    local cache="$1" owner home uv said
+    local -a as_owner=()
     [ -d "$cache" ] || return 0
-    while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        rm_one "$f"
-    done < <(find "$cache" -mindepth 1 \
-        -mtime "+$UV_CACHE_RETENTION_D" -print 2>/dev/null)
+    owner=$(stat -c %U "$cache")
+    home=$(getent passwd "$owner" | cut -d: -f6)
+    uv="$home/.local/bin/uv"
+    [ -x "$uv" ] || uv=$(command -v uv)
+    if [ -z "$uv" ]; then
+        log "uv cache left alone, no uv found: $cache"
+        return 0
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        log "would run as $owner: uv cache prune ($cache)"
+        return 0
+    fi
+    [ "$(id -un)" = "$owner" ] || as_owner=(runuser -u "$owner" --)
+    if said=$("${as_owner[@]}" env HOME="$home" UV_CACHE_DIR="$cache" \
+        UV_LOCK_TIMEOUT="$UV_LOCK_TIMEOUT_S" "$uv" --no-config cache prune 2>&1); then
+        log "uv cache prune: $cache: $(tail -n 1 <<< "$said")"
+    else
+        log "uv cache left alone, uv cache prune failed: $cache: $(tail -n 1 <<< "$said")"
+    fi
 }
 
 for t in "${HOST_TMPS[@]}"; do prune_host_tmp "$t"; done
@@ -79,7 +101,7 @@ for layout in "${SCRATCH_LAYOUTS[@]}"; do
     [ -d "$layout" ] || continue
     prune_scratch_contents "$layout/tmp"
     prune_scratch_contents "$layout/apptainer-tmp"
-    prune_uv_caches "$layout/uv-cache"
+    prune_uv_cache "$layout/uv-cache"
     # runner job temp: files only, keep the tree for live jobs.
     while IFS= read -r tempd; do
         [ -n "$tempd" ] || continue
@@ -105,5 +127,5 @@ else
     log "docker unreachable — skipping daemon prune"
 fi
 
-log "done (retention=${RETENTION_H}h, uv-cache=${UV_CACHE_RETENTION_D}d, dry-run=${DRY_RUN})"
+log "done (retention=${RETENTION_H}h, dry-run=${DRY_RUN})"
 exit 0
