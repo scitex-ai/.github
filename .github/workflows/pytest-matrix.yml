@@ -573,8 +573,13 @@ jobs:
             echo "PostgreSQL service has no valid published host port" >&2
             exit 1
           fi
-          echo "SCITEX_STORE_DSN=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" \
-            >> "$GITHUB_ENV"
+          # SCITEX_TEST_PG_DSN says that tests may write here. The store tests of
+          # scitex-dev take a server from this name only, never from SCITEX_STORE_DSN,
+          # which on a workstation names the managed store.
+          for name in SCITEX_STORE_DSN SCITEX_TEST_PG_DSN; do
+            echo "$name=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" \
+              >> "$GITHUB_ENV"
+          done
       - name: Stage job-owned virtual environment
         if: inputs.job_owned_environment
         run: |

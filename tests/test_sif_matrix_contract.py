@@ -790,7 +790,9 @@ class SIFWorkflowSourceTests(unittest.TestCase):
     def test_existing_protected_workflow_bodies_unchanged(self):
         # Arrange: retained pins, reviewed import and restricted-group successors.
         expected = {
-            "auto-merge-to-develop.yml": "a28d9b92576590903290809643f21c93f680a6b2a1a8913d6c6e2fed89993de0",
+            # Successor: merges without --admin, so the branch rules apply
+            # (test_auto_merge_dispatch.py).
+            "auto-merge-to-develop.yml": "fe752ffcf8f5a9273391b12898e14689fb528bb9a13b959fa75cb2ec0d41531b",
             # CLA re-run guard successor: fork action re-runs only after a signing
             # comment; unchanged signature policy.
             "cla.yml": "c5a1318371740747f9f7047a975796d22908d66b1261e6e7d6f12b4f46588d7b",
@@ -824,7 +826,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Kept uv cache successor: a self-hosted runner keeps one sealed cache
             # (test_pytest_kept_uv_cache.py); reverting it restores the prior
             # body (test_pytest_job_environment.py).
-            "pytest-matrix.yml": "eafa0c508beb3a9ad7b474982a37bb6d717531cb67144b996459cf5ca367a976",
+            # Test database successor: the same address is also written as
+            # SCITEX_TEST_PG_DSN (test_pytest_postgres_port.py); reverting that
+            # restores the prior body (test_pytest_job_environment.py).
+            "pytest-matrix.yml": "143dc4f558586c2751ab8443b73ae295bf8040c76634863208a1f5b29e51d81f",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and
