@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -24,7 +25,22 @@ def main():
     if args[:2] == ['pr', 'list']:
         if mode == 'race':
             git(origin, 'update-ref', 'refs/heads/develop', os.environ['FUTURE_SHA'])
-        print('1')
+        if mode != 'no-pr':
+            print('1')
+        return 0
+    if args[:2] == ['pr', 'checks']:
+        assert '--required' in args
+        if mode in ('unregistered', 'unprotected'):
+            print('no required checks reported', file=sys.stderr)
+            return 1
+        if '--watch' not in args:
+            print('call / CLAssistant')
+            return 0
+        if mode == 'stuck':
+            time.sleep(20)
+        return 1 if mode == 'red' else 0
+    if args[:2] == ['pr', 'view']:
+        print('CLEAN' if mode == 'unprotected' else 'BLOCKED')
         return 0
     if args[:2] != ['pr', 'merge']:
         raise RuntimeError(f'Unexpected boundary command: {args!r}')

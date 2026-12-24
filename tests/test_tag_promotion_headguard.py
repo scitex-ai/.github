@@ -58,13 +58,14 @@ def promotion(tmp_path, monkeypatch):
     boundary.chmod(0o700)
     shell = next(
         step['run'] for step in yaml.safe_load(WORKFLOW.read_text())['jobs']['promote']['steps']
-        if step.get('name') == 'Open + auto-merge develop -> main (MERGE commit, never squash)'
+        if step.get('name') == 'Wait for checks + auto-merge develop -> main (MERGE commit, never squash)'
     ).replace('${{ github.actor }}', 'owned-fixture')
     env = {
         'PATH': f'{bindir}:/usr/bin:/bin', 'HOME': str(tmp_path),
         'LANG': 'C.UTF-8', 'GIT_CONFIG_GLOBAL': '/dev/null',
         'GIT_CONFIG_NOSYSTEM': '1', 'GITHUB_STEP_SUMMARY': str(tmp_path / 'summary'),
         'REPO': 'owned/fixture', 'DEV': 'develop', 'MAIN': 'main', 'TAG': 'v1.2.3',
+        'CHECKS_REGISTER_TRIES': '2', 'CHECKS_REGISTER_PAUSE': '0', 'CHECKS_LIMIT': '3s',
         'PROMOTION_FIXTURE': str(tmp_path), 'TAG_SHA': tag, 'FUTURE_SHA': future,
     }
 
@@ -138,3 +139,63 @@ def test_unresolvable_tag_refuses_before_gh(promotion):
     result = run()
     # Assert
     assert (result.returncode != 0, calls(root), git(origin, 'rev-parse', 'main')) == (True, [], base)
+
+
+def test_missing_pull_request_stops_with_steps_and_is_not_created(promotion):
+    # Arrange: a pull request opened by the workflow token gets no CLA check.
+    root, origin, base, _, _, run = promotion
+    # Act
+    result = run('no-pr')
+    # Assert
+    assert (
+        result.returncode, [call[1] for call in calls(root)], git(origin, 'rev-parse', 'main'),
+        'from a member account' in result.stdout,
+    ) == (1, ['list'], base, True)
+
+
+def test_merge_comes_after_the_wait_for_required_checks(promotion):
+    # Arrange
+    root, _, _, _, _, run = promotion
+    # Act
+    run()
+    order = ['watch' if '--watch' in call else call[1] for call in calls(root)]
+    # Assert
+    assert order == ['list', 'checks', 'watch', 'merge']
+
+
+@pytest.mark.parametrize('mode, message', [
+    ('red', 'a required check of PR #1 failed'),
+    ('stuck', 'did not finish in 3s'),
+    ('unregistered', 'no required check started on PR #1'),
+])
+def test_checks_that_are_not_green_stop_the_promotion(promotion, mode, message):
+    # Arrange
+    root, origin, base, _, _, run = promotion
+    # Act
+    result = run(mode)
+    # Assert
+    assert (
+        result.returncode, 'merge' in [call[1] for call in calls(root)],
+        git(origin, 'rev-parse', 'main'), message in result.stdout,
+    ) == (1, False, base, True)
+
+
+def test_repository_without_required_checks_is_still_promoted(promotion):
+    # Arrange
+    root, _, _, _, _, run = promotion
+    # Act
+    result = run('unprotected')
+    # Assert
+    assert (result.returncode, calls(root)[-1][1]) == (0, 'merge')
+
+
+def test_template_caller_grants_every_permission_the_promotion_needs():
+    # Arrange: a missing grant makes GitHub refuse the caller at startup.
+    template = REPO / 'workflow-templates/release.yml'
+    needed = yaml.safe_load(WORKFLOW.read_text())['jobs']['promote']['permissions']
+    # Act
+    granted = yaml.safe_load(template.read_text())['jobs']['promote'].get('permissions')
+    # Assert
+    assert granted == needed == {
+        'contents': 'write', 'pull-requests': 'write', 'checks': 'read', 'statuses': 'read',
+    }

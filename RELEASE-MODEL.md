@@ -56,7 +56,12 @@ not a current protection or repository-health inventory:
 
 ## The flow
 
-A release is cut by pushing a version tag on `develop`:
+First open the `develop -> main` pull request **from a member account** and
+wait until its required checks are green. The workflow does not open it: GitHub
+starts no checks on a pull request that a workflow token opened, so the
+required CLA check would never report.
+
+Then the release is cut by pushing a version tag on `develop`:
 
 ```
 git tag vX.Y.Z && git push origin vX.Y.Z
@@ -69,9 +74,10 @@ git tag vX.Y.Z && git push origin vX.Y.Z
  ┌──────────────────────────────────────────────────────────────┐
  │ promote-develop-to-main-on-tag.yml   (ORG REUSABLE)          │
  │   ci      : pytest-matrix on the TAGGED commit               │
- │   promote : needs: ci  ← THE GATE. Only if green: open a     │
- │             develop→main PR at that same commit and merge it │
- │             with a MERGE commit (never squash)               │
+ │   promote : needs: ci  ← THE GATE. Only if green: wait for   │
+ │             the required checks of the open develop→main PR  │
+ │             at that same commit, then merge it with a MERGE  │
+ │             commit (never squash)                            │
  └──────────────────────────────────────────────────────────────┘
         │  (caller: build `needs: promote`)
         ▼
@@ -87,9 +93,12 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 The shared helper keeps tag CI upstream of promotion and uses
 `gh pr merge --merge --match-head-commit "$TAG_SHA"` without `--admin`.
 Normal required reviews and checks still apply; a blocked merge stops the
-release rather than bypassing protection. If the tag is already contained
+release rather than bypassing protection. Before the merge it waits, at most
+45 minutes, for the required checks. If the pull request is missing, or a check
+is red or does not finish, the job stops with the steps to take; run the failed
+job again afterwards. If the tag is already contained
 in `main`, promotion skips even when `develop` has advanced. Otherwise,
-`develop` must equal the qualified tag before creating/reusing the PR; the
+`develop` must equal the qualified tag before the PR is used; the
 expected-head merge also refuses a later race. The merged result must still
 contain the original tag commit before publication can proceed.
 
@@ -154,6 +163,11 @@ Adoption is two edits to the file the repo already has:
 jobs:
   promote:
     uses: scitex-ai/.github/.github/workflows/promote-develop-to-main-on-tag.yml@main
+    permissions:                 # all four, or the run is refused at startup
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
     with:
       runs-on-json: '["self-hosted","Linux","X64","scitex-ci"]'
       ci-runs-on-json: '["self-hosted","Linux","X64","spartan-cpu"]'

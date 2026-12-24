@@ -13,9 +13,10 @@ name: pypi-publish-and-github-release-on-tag
 #   — a release workflow must not merge unless CI passes. Obviously.
 #
 # THE ONE EDGE THAT MATTERS: `build: needs: promote`. `promote` is the org
-# reusable, which internally runs `pytest-matrix` on the TAGGED commit and
-# only then merges develop -> main. So nothing here builds, publishes or
-# releases until CI is green on the exact commit being released.
+# reusable, which internally runs `pytest-matrix` on the TAGGED commit, waits
+# for the required checks of the develop -> main PR and only then merges it.
+# OPEN THAT PR FROM A MEMBER ACCOUNT BEFORE YOU PUSH THE TAG.
+# So nothing here builds, publishes or releases until CI is green on the exact commit being released.
 #
 # Measured across scitex-ai 2026-08-12: 68 repos inline a tag-triggered
 # release workflow and 45 of them `gh pr merge --admin` a develop->main sync.
@@ -60,6 +61,13 @@ jobs:
   # --------------------------------------------------------------------------
   promote:
     uses: scitex-ai/.github/.github/workflows/promote-develop-to-main-on-tag.yml@main
+    # The reusable's promote job needs all four; with one missing, GitHub
+    # refuses the whole run at startup.
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
     with:
       # ADJUST for a hosted repo: '"ubuntu-latest"'
       runs-on-json: '["self-hosted","Linux","X64","scitex-ci"]'
