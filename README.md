@@ -26,6 +26,8 @@ writing one — it also shows up under *Actions → New workflow* in every repo.
   for the shared path to RTD and both SciTeX Docs app deployments.
 - `cla.yml` — CLA Assistant + owner direct-push bypass.
 - `auto-merge-to-develop.yml` — auto-merge green PRs targeting `develop`.
+- `release-script-values.yml` — compare a package's release scripts with the
+  values its shared release workflow expects, before the tag is pushed.
 
 ### Organization job uv cache
 
