@@ -161,11 +161,11 @@ jobs:
           fi
           [ -n "$v" ] || { echo "::error::no version: push a tag or pass inputs.version"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.ver.outputs.version }}
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: pyproject.toml
       - name: Point the store at the service container
@@ -260,7 +260,7 @@ jobs:
           fi
           [ -n "$v" ] || { echo "::error::no version"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ steps.ver.outputs.version }}
           fetch-depth: 0
@@ -289,7 +289,7 @@ jobs:
             fi
           done
           exit "$rc"
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: pyproject.toml
       - name: Build in-wheel docs
@@ -305,7 +305,7 @@ jobs:
           uv build
           ls -la dist/
           [ -n "$(ls -A dist 2>/dev/null)" ] || { echo "::error::uv build produced an empty dist/"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -337,12 +337,12 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@v7
         with:
           cache-dependency-glob: pyproject.toml
       - name: Publish to PyPI via manual OIDC trusted publishing
@@ -371,10 +371,10 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.version }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist

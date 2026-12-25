@@ -36,7 +36,7 @@ jobs:
       plan: ${{ steps.contract.outputs.plan }}
       versions: ${{ steps.contract.outputs.versions }}
     steps:
-      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: contract
         env:
           NATIVE_AUTHORIZED: ${{ needs.runner-admission.outputs.native_authorized }}
@@ -419,7 +419,7 @@ jobs:
         # host. Bind the entry for the host this job landed on, or refuse; the
         # unchanged file gate below then verifies that exact binary. Plans
         # without runtimes pass through unchanged.
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: host
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
@@ -436,7 +436,7 @@ jobs:
             // END HOST_RUNTIME_SELECT
             core.setOutput('plan', JSON.stringify(hostPlan(JSON.parse(process.env.PLAN), require('os').hostname())));
       - name: Verify fixed leaf drivers, runtime and whole image
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: inputs
         env:
           PLAN: ${{ steps.host.outputs.plan }}
@@ -558,7 +558,7 @@ jobs:
         if: fromJSON(needs.profile.outputs.plan).sharedResource != null
         id: resources
         timeout-minutes: 1
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PLAN: ${{ needs.profile.outputs.plan }}
         with:
@@ -687,7 +687,7 @@ jobs:
       - name: Remove only the owned resource bootstrap files
         timeout-minutes: 1
         if: always() && steps.resources.outputs.owned != ''
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OWNED: ${{ steps.resources.outputs.owned }}
         with:
@@ -746,7 +746,7 @@ jobs:
               await parent.close();
             }
             // END CI_RESOURCE_CLEANUP
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.operation == 'build'
         with:
           name: ${{ fromJSON(needs.profile.outputs.plan).profile }}-dist-${{ inputs.source_commit }}

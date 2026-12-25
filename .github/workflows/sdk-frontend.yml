@@ -41,7 +41,7 @@ jobs:
       - name: Require the declared SDK source repository
         run: |
           test "$GITHUB_REPOSITORY" = "scitex-ai/scitex-sdk"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - name: Use a job-owned npm cache and temporary directory
@@ -93,7 +93,7 @@ jobs:
       - name: Require the declared SDK source repository
         run: |
           test "$GITHUB_REPOSITORY" = "scitex-ai/scitex-sdk"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - name: Use a job-owned npm cache and temporary directory
@@ -146,7 +146,7 @@ jobs:
       - name: Require the declared SDK source repository
         run: |
           test "$GITHUB_REPOSITORY" = "scitex-ai/scitex-sdk"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - name: Use a job-owned npm cache and temporary directory

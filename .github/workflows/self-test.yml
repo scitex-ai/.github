@@ -68,7 +68,7 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # uv, not actions/setup-python: setup-python wants a runner tool-cache
       # that the Spartan image does not populate. Every other workflow here
       # already builds its interpreter with uv, so this follows the pattern
@@ -96,7 +96,7 @@ jobs:
         id: observation-upload
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: passive-ci-observation
           path: ${{ runner.temp }}/passive-ci-observation-${{ github.run_id }}-${{ github.run_attempt }}.json
