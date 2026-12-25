@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+from _docs_foreign_site_successor import revert_foreign_site
 from _light_runs_on_successor import revert_light_admission, revert_light_text
 import _host_set_successor as host_set_successor
 
@@ -126,6 +127,7 @@ class TestDevOriginalProfile(unittest.TestCase):
                     "${{ inputs.upload_artifact && steps.build.outputs.html_dir != '' }}"
                 )
                 value["jobs"].pop("publish-sphinx-bundle")
+                revert_foreign_site(value)
             value["jobs"].pop("dev-original-" + leaf)
             value["jobs"][standard].pop("if")
             restored.append(value == original)

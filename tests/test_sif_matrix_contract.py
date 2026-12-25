@@ -838,7 +838,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # verified in test_dev_original_docs_import_profile.py.
             # Hosted-split experiment successor: admission request reads
             # CI_LIGHT_RUNS_ON first (test_dev_docs_pr_publisher.py reverts it).
-            "rtd-sphinx-build.yml": "d5ccca0c986d13d38996de07aac172182dd99154c10209113bf156e2db2ece33",
+            # Foreign-site successor: an inventory that could not be fetched is no
+            # failure (test_rtd_foreign_site.py; test_dev_docs_pr_publisher.py
+            # reverts it).
+            "rtd-sphinx-build.yml": "93c8dc14d22a8b700eee0a76934b7f6f3b94ed0873eeb99226d725ed8a0b6ffc",
             # compute-01 successor: one more known host label; removing
             # "'scitex-compute-01', " restores 406b82aa
             # (test_dev_original_docs_import_profile.py).

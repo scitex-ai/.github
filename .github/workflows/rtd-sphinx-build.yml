@@ -329,7 +329,20 @@ jobs:
           fi
           # use the `sphinx-build` console script (not `python -m sphinx`) so the
           # auditor's PS-122 detects this workflow runs sphinx-build.
-          .venv/bin/sphinx-build $SPHINX_OPTS -b html "$CONFDIR" "$CONFDIR/_build/html"
+          WARNINGS=$(mktemp)
+          rc=0
+          .venv/bin/sphinx-build $SPHINX_OPTS -w "$WARNINGS" -b html "$CONFDIR" "$CONFDIR/_build/html" || rc=$?
+          # Sphinx ends with 1 when -W met a warning, with 2 when the build broke. A
+          # foreign site that does not answer (an intersphinx inventory) says nothing
+          # about these docs: with no other warning, the finished build counts.
+          UNREACHABLE='failed to reach any of the inventories'
+          if [ "$rc" = 1 ] && [ "$FAIL_ON_WARNING" = "true" ] && [ -f "$CONFDIR/_build/html/index.html" ] \
+              && grep -q "WARNING: $UNREACHABLE" "$WARNINGS" \
+              && ! grep -E '(WARNING|ERROR|SEVERE|CRITICAL): ' "$WARNINGS" | grep -qv "WARNING: $UNREACHABLE"; then
+            echo "::warning title=foreign site not reached::The docs were built, but links into another project's docs are missing because its site did not answer. See the log above."
+            rc=0
+          fi
+          [ "$rc" = 0 ] || exit "$rc"
           echo "html_dir=$CONFDIR/_build/html" >> "$GITHUB_OUTPUT"
 
       # The caller's bundle is uploaded once, then the publisher opens a PR.
