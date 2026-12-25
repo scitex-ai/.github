@@ -107,6 +107,9 @@ def restored_jobs(original, candidate, name):
             service["options"] = service["options"].replace(
                 TEST_DATABASE_IN_MEMORY, "", 1
             )
+            # Reviewed successor: its port is open to the local machine only.
+            assert service["ports"] == ["127.0.0.1::5432"]
+            service["ports"] = [5432]
         if name == "hub-cli-import-smoke.yml":
             setup = next(
                 index

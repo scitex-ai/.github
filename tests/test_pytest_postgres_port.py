@@ -23,7 +23,7 @@ def _step():
 
 def _handoff(root, port):
     envfile = root / "github-env"
-    env = {**os.environ, "GITHUB_ENV": str(envfile)}
+    env = {**os.environ, "GITHUB_ENV": str(envfile), "POSTGRES_SERVICE_PASSWORD": "ci-7-1"}
     env.pop("POSTGRES_SERVICE_PORT", None)
     if port is not None:
         env["POSTGRES_SERVICE_PORT"] = port
@@ -39,10 +39,19 @@ def test_service_allocates_a_port_and_handoff_uses_its_context():
     step = _step()
     # Assert
     assert (service["ports"], step["if"], step["env"]["POSTGRES_SERVICE_PORT"]) == (
-        [5432],
+        ["127.0.0.1::5432"],
         "inputs.postgres",
         "${{ job.services.postgres.ports['5432'] }}",
     )
+
+
+def test_handoff_and_service_use_the_same_password_of_this_run():
+    # Arrange
+    service = _job()["services"]["postgres"]["env"]["POSTGRES_PASSWORD"]
+    # Act
+    handed_over = _step()["env"]["POSTGRES_SERVICE_PASSWORD"]
+    # Assert
+    assert ("github.run_id" in service, handed_over) == (True, service)
 
 
 def test_service_keeps_its_data_directory_in_capped_memory():
@@ -61,8 +70,8 @@ def test_actual_shell_exports_the_assigned_port(tmp_path, port):
     # Assert
     assert (completed.returncode, exported) == (
         0,
-        f"SCITEX_STORE_DSN=postgresql://scitex:scitex@127.0.0.1:{port}/scitex\n"
-        f"SCITEX_TEST_PG_DSN=postgresql://scitex:scitex@127.0.0.1:{port}/scitex\n",
+        f"SCITEX_STORE_DSN=postgresql://scitex:ci-7-1@127.0.0.1:{port}/scitex\n"
+        f"SCITEX_TEST_PG_DSN=postgresql://scitex:ci-7-1@127.0.0.1:{port}/scitex\n",
     )
 
 

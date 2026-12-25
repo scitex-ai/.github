@@ -100,6 +100,11 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     service = workflow["jobs"]["pytest-matrix"]["services"]["postgres"]
     service["options"] = service["options"].replace(
         "--tmpfs /var/lib/postgresql/data:rw,size=2g ", "")
+    # Port on the local machine only and a password per run: exactly these two
+    # values and the variable that hands the password over are reverted.
+    assert service["ports"] == ["127.0.0.1::5432"]
+    service["ports"] = [5432]
+    service["env"]["POSTGRES_PASSWORD"] = service["env"]["POSTGRES_USER"]
     steps = workflow["jobs"]["pytest-matrix"]["steps"]
     stage = next(s for s in steps if s.get("name") == STEP)
     # The uv cache a runner keeps is reverted the same way: one step, two
@@ -115,6 +120,7 @@ def test_opt_in_preserves_every_legacy_workflow_field():
     install["run"] = run.replace('"${refresh[@]}" ', "")
     # The second name of the test database is reverted: one line, as before.
     store = next(s for s in steps if s.get("name") == "Point the store at the service container")
+    store["env"].pop("POSTGRES_SERVICE_PASSWORD")
     address = "postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex"
     before, _ = store["run"].split("# SCITEX_TEST_PG_DSN says")
     store["run"] = f'{before}echo "SCITEX_STORE_DSN={address}" \\\n  >> "$GITHUB_ENV"\n'

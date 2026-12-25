@@ -23,7 +23,7 @@ def _step():
 
 def _handoff(root, port, variable="SCITEX_STORE_DSN"):
     envfile = root / "github-env"
-    environment = dict(os.environ, GITHUB_ENV=str(envfile))
+    environment = dict(os.environ, GITHUB_ENV=str(envfile), POSTGRES_SERVICE_PASSWORD=_step()["env"]["POSTGRES_SERVICE_PASSWORD"])
     environment.pop("POSTGRES_SERVICE_PORT", None)
     if port is not None:
         environment["POSTGRES_SERVICE_PORT"] = port
@@ -43,7 +43,7 @@ def test_release_service_allocates_an_independent_host_port():
         step["if"],
         step.get("env", {}).get("POSTGRES_SERVICE_PORT"),
     ) == (
-        [5432],
+        ["127.0.0.1::5432"],
         "inputs.postgres",
         "${{ job.services.postgres.ports['5432'] }}",
     )
