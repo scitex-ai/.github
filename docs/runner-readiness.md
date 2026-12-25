@@ -100,6 +100,10 @@ The Writer receipts were measured with the release script `release-identity.py` 
 2.59 (`78356b2d…`). The registered value is the one of 2.60 (`0ea7127f…`), which also
 checks the workspace template in the wheel; the change was reviewed, not measured
 again. The first release of 2.60 runs all three suites and the build with it.
+The same holds for `run-in-sif.sh` (`94dece62…` measured, `690d6917…` registered),
+`build-in-sif.sh` (`5c094b42…`, `455a0a06…`) and `publish-in-sif.sh` (`d7fd488c…`,
+`92ab3621…`): one number changed, the removal of the job's own temporary folder may
+take 120 s instead of 10 s.
 
 `runs-on` labels are AND-only, so routing uses one capability label that only
 this host set carries: `scitex-sif-dev-writer`, on runners 1124–1126

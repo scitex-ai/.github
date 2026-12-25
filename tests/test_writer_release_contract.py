@@ -89,9 +89,9 @@ class WriterReleaseContract(unittest.TestCase):
     def test_private_postgres_driver_and_transitive_helpers_are_registered(self):
         # Arrange
         expected = {
-            ".github/ci/run-in-sif.sh": "94dece623dc6a4c90b22413ff2b9806ca7e72b6e29752c18a74bc0ab3fc0cabf",
-            ".github/ci/build-in-sif.sh": "5c094b4280b4caeb3172449d3a45a440937ed42023add24e4de4f9b9ec97ba89",
-            ".github/ci/publish-in-sif.sh": "d7fd488c417a58c01b736072d2ec4da7c00c5475cbb6e5a2759992b3e13794a6",
+            ".github/ci/run-in-sif.sh": "690d69178d2aa78ad693ed15e82999ed953526a23a710571cf9b30d9e271faaf",
+            ".github/ci/build-in-sif.sh": "455a0a06266eaad2f86fec38674b2064b30da5daa07556c9854b28f20bc18bd5",
+            ".github/ci/publish-in-sif.sh": "92ab3621d3f30212d459d918b4c9cb71e17e82975d5e307e5c210836090cf3a7",
             ".github/ci/with-test-postgres.py": "14bff890c251ea5d2dca13e42e8290f9b37ed29b69159258f36aab24c9b82de2",
             ".github/ci/writer_ci_postgres.py": "41269b47454d99baff3459ef830da9312c53716000b386fa92471957cb8bd2e9",
         }

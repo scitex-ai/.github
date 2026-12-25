@@ -95,6 +95,25 @@ WRITER_RELEASE_IDENTITY = {
     "measured": "78356b2d918a8973c3492e2097212f0736c2da521cfb57bf458f29512ce0af05",
 }
 
+# Reviewed change of one number in run-, build- and publish-in-sif.sh: removing the
+# job's own temporary folder may take 120 s instead of 10 s. Same rule for the receipts.
+WRITER_CLEANUP_TIME = (
+    {
+        "new": "690d69178d2aa78ad693ed15e82999ed953526a23a710571cf9b30d9e271faaf",
+        "measured": "94dece623dc6a4c90b22413ff2b9806ca7e72b6e29752c18a74bc0ab3fc0cabf",
+    },
+    {
+        "new": "455a0a06266eaad2f86fec38674b2064b30da5daa07556c9854b28f20bc18bd5",
+        "measured": "5c094b4280b4caeb3172449d3a45a440937ed42023add24e4de4f9b9ec97ba89",
+    },
+    {
+        "new": "92ab3621d3f30212d459d918b4c9cb71e17e82975d5e307e5c210836090cf3a7",
+        "measured": "d7fd488c417a58c01b736072d2ec4da7c00c5475cbb6e5a2759992b3e13794a6",
+    },
+)
+
+WRITER_SCRIPTS = (WRITER_RELEASE_IDENTITY, *WRITER_CLEANUP_TIME)
+
 WRITER_TEXT = [
     (
         """            // sha256). Writer is also qualified on compute-04, which runs Apptainer
@@ -163,8 +182,8 @@ def revert_ci_sif_matrix(text):
 
 def revert_leaf_release_sif(text):
     """Undo the successor in leaf-release-sif.yml (Writer registration and native job)."""
-    script = WRITER_RELEASE_IDENTITY
-    text = _swap(text, script["new"], script["measured"], 1)
+    for script in WRITER_SCRIPTS:
+        text = _swap(text, script["new"], script["measured"], 1)
     for new, old in WRITER_TEXT:
         text = _swap(text, new, old, 1)
     return _steps(text, 1, 2)
