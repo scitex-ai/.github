@@ -124,10 +124,11 @@ jobs:
         image: ${{ inputs.postgres && 'postgres:16' || '' }}
         env:
           POSTGRES_USER: scitex
-          POSTGRES_PASSWORD: scitex
+          # A new one for each run; it protects nothing by itself, the port does.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: scitex
         ports:
-          - 5432
+          - '127.0.0.1::5432'
         # In memory: thrown away with the job (same as pytest-matrix.yml).
         options: >-
           --tmpfs /var/lib/postgresql/data:rw,size=2g
@@ -171,6 +172,7 @@ jobs:
         if: inputs.postgres
         env:
           POSTGRES_SERVICE_PORT: ${{ job.services.postgres.ports['5432'] }}
+          POSTGRES_SERVICE_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           unset SCITEX_STORE_DSN SCITEX_CARDS_DB SCITEX_CARDS_NOTIFY_DSN
@@ -181,7 +183,7 @@ jobs:
           fi
           # SCITEX_TEST_PG_DSN: the only name the store tests of scitex-dev accept.
           for name in ${{ inputs.store_dsn_var }} SCITEX_TEST_PG_DSN; do
-            echo "$name=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" >> "$GITHUB_ENV"
+            echo "$name=postgresql://scitex:${POSTGRES_SERVICE_PASSWORD}@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" >> "$GITHUB_ENV"
           done
       - name: Build locked frontend before release tests
         if: inputs.frontend_build_dir != ''

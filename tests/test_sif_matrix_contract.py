@@ -829,7 +829,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
             # Test database successor: the same address is also written as
             # SCITEX_TEST_PG_DSN (test_pytest_postgres_port.py); reverting that
             # restores the prior body (test_pytest_job_environment.py).
-            "pytest-matrix.yml": "143dc4f558586c2751ab8443b73ae295bf8040c76634863208a1f5b29e51d81f",
+            # Local database successor: the port is published on 127.0.0.1 only and
+            # the password is made per run (test_pytest_postgres_port.py); reverting
+            # both restores the prior body (test_pytest_job_environment.py).
+            "pytest-matrix.yml": "cb23cf2309bdf722fc9a348ca1e1c2aab87f96c400814569e27ecadfeaa924cb",
             # Hosted-split experiment successor: reads CI_LIGHT_RUNS_ON first.
             "quality-audit.yml": "c391c5300c6dc3120bfb942cce322ff1f6bd60c0c5a06dd0c25f651bf4296400",
             # Dev develop-only staging successor (actual branch/Git/refusal controls). Original producer and

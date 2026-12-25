@@ -357,7 +357,8 @@ jobs:
         image: ${{ inputs.postgres && 'postgres:16' || '' }}
         env:
           POSTGRES_USER: scitex
-          POSTGRES_PASSWORD: scitex
+          # A new one for each run; it protects nothing by itself, the port does.
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
           POSTGRES_DB: scitex
         ports:
           # The steps below run ON the runner, not inside a container, so the
@@ -367,7 +368,8 @@ jobs:
           # that exact mapping through job.services below; shared runners may
           # already have a database or another matrix job on host port 5432.
           # https://docs.github.com/en/actions/tutorials/use-containerized-services/use-docker-service-containers
-          - 5432
+          # 127.0.0.1: only this machine reaches the database, not its network.
+          - '127.0.0.1::5432'
         # Without a health check the steps race the server's startup and fail
         # with a connection error that reads exactly like a real defect. GitHub
         # holds the job's steps until the service reports healthy, which is why
@@ -563,6 +565,7 @@ jobs:
         if: inputs.postgres
         env:
           POSTGRES_SERVICE_PORT: ${{ job.services.postgres.ports['5432'] }}
+          POSTGRES_SERVICE_PASSWORD: ci-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           # 127.0.0.1, not `postgres`: the service's hostname resolves only for
@@ -577,7 +580,7 @@ jobs:
           # scitex-dev take a server from this name only, never from SCITEX_STORE_DSN,
           # which on a workstation names the managed store.
           for name in SCITEX_STORE_DSN SCITEX_TEST_PG_DSN; do
-            echo "$name=postgresql://scitex:scitex@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" \
+            echo "$name=postgresql://scitex:${POSTGRES_SERVICE_PASSWORD}@127.0.0.1:${POSTGRES_SERVICE_PORT}/scitex" \
               >> "$GITHUB_ENV"
           done
       - name: Stage job-owned virtual environment
