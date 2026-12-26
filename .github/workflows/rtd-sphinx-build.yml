@@ -245,8 +245,8 @@ jobs:
         run: |
           echo '::error::Organization membership admission was not confirmed.'
           exit 1
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: pyproject.toml
       - name: Build sphinx HTML (satisfies PS-122; RTD bundle stays fresh)
@@ -348,7 +348,7 @@ jobs:
       # The caller's bundle is uploaded once, then the publisher opens a PR.
       - name: Upload built HTML for the caller to publish
         if: ${{ (inputs.upload_artifact || inputs.bundle_dir != '') && steps.build.outputs.html_dir != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ steps.build.outputs.html_dir }}
@@ -371,7 +371,7 @@ jobs:
         if: inputs.dev_original_commands
         id: dev-docs-source
         timeout-minutes: 1
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           BUNDLE_DIR: ${{ inputs.bundle_dir }}
         with:
@@ -394,10 +394,10 @@ jobs:
             })).data;
             core.setOutput('source', qualifyDevDocsSource(context.payload.repository.full_name,
               context.eventName, context.ref, context.sha, process.env.BUNDLE_DIR, before));
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.artifact_name }}
           path: .rtd-sphinx-html
@@ -454,7 +454,7 @@ jobs:
         if: inputs.dev_original_commands && steps.dev-docs-commit.outputs.changed == 'true'
         id: dev-docs-review
         timeout-minutes: 1
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_BRANCH: ${{ steps.dev-docs-commit.outputs.branch }}
           EXPECTED_HEAD: ${{ steps.dev-docs-commit.outputs.head }}
@@ -489,7 +489,7 @@ jobs:
             core.notice(`Staged review branch ${review.branch}`);
             // END DEV_DOCS_REVIEW
       - name: Open or update a PR for the refreshed bundle
-        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
         with:
           branch: ci/sphinx-bundle/${{ github.ref_name }}
           base: ${{ github.ref_name }}
@@ -502,7 +502,7 @@ jobs:
       - name: Require the Dev docs base to remain unchanged
         if: inputs.dev_original_commands
         timeout-minutes: 1
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           EXPECTED_SOURCE: ${{ steps.dev-docs-source.outputs.source }}
         with:
@@ -588,7 +588,7 @@ jobs:
           CALLER_REPOSITORY: ${{ github.repository }}
         run: test "$CALLER_REPOSITORY" = scitex-ai/scitex-dev
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -602,7 +602,7 @@ jobs:
             "AGENT_TOOLSDIRECTORY=$tool_cache" \
             "SCITEX_DIR=$scitex_state" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
@@ -649,7 +649,7 @@ jobs:
 
       - name: Stage the complete original Dev docs bundle for PR publication
         if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && inputs.bundle_dir != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact_name }}
           path: src/scitex_dev/_sphinx_html
