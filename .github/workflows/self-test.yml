@@ -68,12 +68,12 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # uv, not actions/setup-python: setup-python wants a runner tool-cache
       # that the Spartan image does not populate. Every other workflow here
       # already builds its interpreter with uv, so this follows the pattern
       # that is proven to work on this pool rather than inventing a new one.
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: install
         run: |
           set -euo pipefail
@@ -96,7 +96,7 @@ jobs:
         id: observation-upload
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: passive-ci-observation
           path: ${{ runner.temp }}/passive-ci-observation-${{ github.run_id }}-${{ github.run_attempt }}.json
