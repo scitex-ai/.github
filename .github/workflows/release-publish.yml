@@ -161,11 +161,11 @@ jobs:
           fi
           [ -n "$v" ] || { echo "::error::no version: push a tag or pass inputs.version"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ steps.ver.outputs.version }}
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3
         with:
           cache-dependency-glob: pyproject.toml
       - name: Point the store at the service container
@@ -260,7 +260,7 @@ jobs:
           fi
           [ -n "$v" ] || { echo "::error::no version"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ steps.ver.outputs.version }}
           fetch-depth: 0
@@ -289,7 +289,7 @@ jobs:
             fi
           done
           exit "$rc"
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3
         with:
           cache-dependency-glob: pyproject.toml
       - name: Build in-wheel docs
@@ -305,7 +305,7 @@ jobs:
           uv build
           ls -la dist/
           [ -n "$(ls -A dist 2>/dev/null)" ] || { echo "::error::uv build produced an empty dist/"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist
           path: dist/
@@ -337,12 +337,12 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
           path: dist
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@caf0cab7a618c569241d31dcd442f54681755d39 # v3
         with:
           cache-dependency-glob: pyproject.toml
       - name: Publish to PyPI via manual OIDC trusted publishing
@@ -371,10 +371,10 @@ jobs:
           echo "To review this contribution, adopt its branch into ${{ github.repository }} and open a same-repo PR:"
           echo "  gh pr checkout ${{ github.event.pull_request.number }} && git push origin HEAD:review/pr-${{ github.event.pull_request.number }}"
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.build.outputs.version }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: dist
           path: dist
@@ -391,7 +391,7 @@ jobs:
             echo "Release v${VERSION}. See CHANGELOG.md for details." > release-notes.md
           fi
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.build.outputs.version }}
           name: ${{ needs.build.outputs.version }}

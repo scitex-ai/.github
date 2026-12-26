@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _commit_pins_successor import revert_commit_pins
 
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -44,7 +45,7 @@ ROWS = {
 HOSTED_ONLY = {"test-summary"}
 # Declared seam: the job-owned HOME step (scripts/job-home.sh) is added ahead
 # of checkout and is reversed by its exact `uses` before comparing bodies.
-JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home@main"
+JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home"
 TEST_DATABASE_IN_MEMORY = "--tmpfs /var/lib/postgresql/data:rw,size=2g "
 DEV_SOURCE_PREAMBLE = (
     "set --\n"
@@ -69,7 +70,9 @@ def source_case(name):
     raw = (ROOT / "tests/fixtures" / ("hub-original-" + original)).read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("original whole Git fixture changed")
-    return yaml.safe_load(raw), yaml.safe_load((WORKFLOWS / name).read_text())
+    return yaml.safe_load(raw), yaml.safe_load(
+        revert_commit_pins((WORKFLOWS / name).read_text())
+    )
 
 
 def restored_jobs(original, candidate, name):
@@ -85,7 +88,7 @@ def restored_jobs(original, candidate, name):
         else:
             job.pop("needs", None)
         job["runs-on"] = old["runs-on"]
-        job["steps"] = [s for s in job["steps"] if s.get("uses") != JOB_HOME_ACTION]
+        job["steps"] = [s for s in job["steps"] if s.get("uses", "").split("@")[0] != JOB_HOME_ACTION]
         if key in HOSTED_ONLY:
             job["steps"].pop(1)
         else:
@@ -114,7 +117,7 @@ def restored_jobs(original, candidate, name):
             setup = next(
                 index
                 for index, step in enumerate(job["steps"])
-                if step.get("uses") == "astral-sh/setup-uv@v7"
+                if str(step.get("uses")).split("@")[0] == "astral-sh/setup-uv"
             )
             job["steps"][setup] = copy.deepcopy(old["steps"][setup])
         install_names = {

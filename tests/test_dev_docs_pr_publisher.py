@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 import yaml
+from _commit_pins_successor import revert_commit_pins
 from _docs_foreign_site_successor import revert_foreign_site
 from _light_runs_on_successor import revert_light_admission
 
@@ -18,7 +19,7 @@ SOURCE = 'a' * 40
 
 
 def workflow():
-    return yaml.safe_load(WORKFLOW.read_text())
+    return yaml.safe_load(revert_commit_pins(WORKFLOW.read_text()))
 
 
 def node(code, value):

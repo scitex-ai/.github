@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+from _commit_pins_successor import revert_commit_pins
 from _docs_foreign_site_successor import revert_foreign_site
 from _light_runs_on_successor import revert_light_admission, revert_light_text
 import _host_set_successor as host_set_successor
@@ -37,7 +38,7 @@ def sources(name):
         yaml.safe_load(row["central"]["body"]),
         yaml.safe_load(row["dev"]["body"]),
         # CI_LIGHT_RUNS_ON successor reverted: it changes only the admission request.
-        revert_light_admission(yaml.safe_load((ROOT / ".github/workflows" / name).read_text())),
+        revert_light_admission(yaml.safe_load(revert_commit_pins((ROOT / ".github/workflows" / name).read_text()))),
     )
 
 
@@ -50,7 +51,7 @@ class TestDevOriginalProfile(unittest.TestCase):
             body = candidate["body"].encode()
             if name == "import-smoke.yml":
                 # Byte-exact once the CI_LIGHT_RUNS_ON successor is reverted.
-                current = (ROOT / ".github/workflows" / name).read_text()
+                current = revert_commit_pins((ROOT / ".github/workflows" / name).read_text())
                 self.assertEqual(revert_light_text(current).encode(), body)
             observed.append(
                 (
@@ -162,7 +163,7 @@ class TestDevOriginalProfile(unittest.TestCase):
             if name == "rtd-sphinx-build.yml":
                 # The new opt-in publisher is separate from original validation.
                 upload = value["steps"].pop()
-                self.assertEqual(upload["uses"], "actions/upload-artifact@v4")
+                self.assertEqual(upload["uses"].split("@")[0], "actions/upload-artifact")
                 legacy = value["steps"][-1]
                 self.assertEqual(legacy["if"], original["steps"][-1]["if"] + " && inputs.bundle_dir == ''")
                 legacy["if"] = original["steps"][-1]["if"]

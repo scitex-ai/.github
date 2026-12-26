@@ -103,7 +103,7 @@ def test_setup_uv_runs_after_private_cache_and_disables_archive_restore():
     # Arrange
     steps = _steps()
     preparation = steps.index(_cache_step())
-    setup = next(index for index, step in enumerate(steps) if step.get('uses') == 'astral-sh/setup-uv@v7')
+    setup = next(index for index, step in enumerate(steps) if str(step.get('uses')).split('@')[0] == 'astral-sh/setup-uv')
     # Act / Assert
     callback = next(index for index, step in enumerate(steps) if step.get('name') == 'Repository-specific test preparation')
     assert preparation < callback < setup

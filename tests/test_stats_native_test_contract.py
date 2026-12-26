@@ -67,7 +67,7 @@ def test_stats_job_retains_thirty_minute_limit_and_build_upload_conditions():
     job = yaml.safe_load((ROOT / '.github/workflows/leaf-release-sif.yml').read_text())['jobs']['native']
     assert job['timeout-minutes'] == "${{ fromJSON(needs.profile.outputs.plan).timeoutMinutes || (inputs.operation == 'build' && 30 || 60) }}"
     steps = job['steps']
-    upload = next(s for s in steps if s.get('uses') == 'actions/upload-artifact@v4')
+    upload = next(s for s in steps if str(s.get('uses')).split('@')[0] == 'actions/upload-artifact')
     build = next(s for s in steps if s.get('run', '').endswith('build-in-sif.sh 3.12'))
     assert upload['if'] == build['if'] == "inputs.operation == 'build'"
     gate = next(s for s in steps if s.get('id') == 'inputs')

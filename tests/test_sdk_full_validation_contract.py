@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _commit_pins_successor import revert_commit_pins
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = (
@@ -23,7 +24,7 @@ SOURCE_GUARD = "Require the declared SDK source repository"
 
 
 def load(path):
-    return yaml.safe_load(path.read_text())
+    return yaml.safe_load(revert_commit_pins(path.read_text()))
 
 
 def sources(profile):
@@ -147,7 +148,7 @@ def test_declared_sdk_repository_guard_before_any_source_execution(profile):
         (
             job["steps"][2]["name"],
             job["steps"][2]["run"],
-            job["steps"][3]["uses"],
+            job["steps"][3]["uses"].split("@")[0],
         )
         for job in current["jobs"].values()
         if "steps" in job
@@ -159,7 +160,7 @@ def test_declared_sdk_repository_guard_before_any_source_execution(profile):
             (
                 SOURCE_GUARD,
                 'test "$GITHUB_REPOSITORY" = "scitex-ai/scitex-sdk"\n',
-                "actions/checkout@v4",
+                "actions/checkout",
             )
         ]
         * len(observed)

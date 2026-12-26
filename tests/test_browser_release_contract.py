@@ -99,7 +99,7 @@ def test_browser_build_requires_real_installed_wheel_probe_before_artifact_uploa
     # Act
     probe = next(row for row in steps if row.get("run", "").endswith("probe-wheel-in-sif.sh 3.12"))
     build = next(i for i, row in enumerate(steps) if row.get("run", "").endswith("build-in-sif.sh 3.12"))
-    upload = next(i for i, row in enumerate(steps) if row.get("uses") == "actions/upload-artifact@v4")
+    upload = next(i for i, row in enumerate(steps) if str(row.get("uses")).split("@")[0] == "actions/upload-artifact")
     # Assert
     assert build < steps.index(probe) < upload
     assert probe["if"] == "inputs.operation == 'build' && fromJSON(needs.profile.outputs.plan).profile == 'browser'"

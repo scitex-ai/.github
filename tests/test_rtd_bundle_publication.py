@@ -31,7 +31,7 @@ def test_rtd_bundle_publication_is_opt_in_and_push_only():
         "pull-requests": "write",
     }
     assert any(
-        step.get("uses") == "actions/download-artifact@v4"
+        str(step.get("uses")).split("@")[0] == "actions/download-artifact"
         for step in publish["steps"]
     )
     assert any("bundle_dir must be a safe" in step.get("run", "") for step in publish["steps"])

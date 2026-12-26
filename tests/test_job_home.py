@@ -11,7 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/job-home.sh"
 ACTION = ROOT / ".github/actions/job-home/action.yml"
-JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home@main"
+JOB_HOME_ACTION = "scitex-ai/.github/.github/actions/job-home"
 ACCOUNT_HOME = pwd.getpwuid(os.getuid()).pw_dir
 
 
@@ -189,8 +189,8 @@ def test_hub_cli_import_smoke_isolates_home_before_checkout():
     # Arrange
     workflow = ROOT / ".github/workflows/hub-cli-import-smoke.yml"
     steps = yaml.safe_load(workflow.read_text())["jobs"]["cli-import-smoke"]["steps"]
-    uses = [step.get("uses", "") for step in steps]
+    uses = [step.get("uses", "").split("@")[0] for step in steps]
     # Act
-    order = (uses.index(JOB_HOME_ACTION), uses.index("actions/checkout@v4"))
+    order = (uses.index(JOB_HOME_ACTION), uses.index("actions/checkout"))
     # Assert
     assert order[0] < order[1]

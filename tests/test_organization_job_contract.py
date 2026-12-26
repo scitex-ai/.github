@@ -25,6 +25,6 @@ def test_organization_job_admits_before_checkout_and_sets_up_uv():
         for i, step in enumerate(steps)
         if step.get("uses", "").startswith("actions/checkout@")
     )
-    assert steps[checkout_index + 1]["uses"] == "astral-sh/setup-uv@v7"
+    assert steps[checkout_index + 1]["uses"].split("@")[0] == "astral-sh/setup-uv"
     assert steps[checkout_index + 2]["name"] == "Run caller job"
     assert steps[checkout_index + 2]["env"]["CALLER_COMMAND"] == "${{ inputs.command }}"

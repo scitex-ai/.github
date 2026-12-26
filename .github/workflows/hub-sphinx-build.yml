@@ -28,11 +28,11 @@ jobs:
         EXPECTED_REPOSITORY: scitex-ai/scitex-hub
       run: |
         test "$GITHUB_REPOSITORY" = "$EXPECTED_REPOSITORY"
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       with:
         fetch-depth: 0
         token: ${{ secrets.GITHUB_TOKEN }}
-    - uses: astral-sh/setup-uv@v7
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       with:
         cache-dependency-glob: pyproject.toml
     - name: Install package + docs deps

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _commit_pins_successor import revert_commit_pins
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/pytest-matrix.yml"
@@ -18,7 +19,7 @@ STEP = "Stage job-owned virtual environment"
 
 
 def _workflow():
-    return yaml.safe_load(WORKFLOW.read_text())
+    return yaml.safe_load(revert_commit_pins(WORKFLOW.read_text()))
 
 
 def _stage_script():
