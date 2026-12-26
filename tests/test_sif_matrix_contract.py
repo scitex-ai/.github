@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from _commit_pins_successor import revert_commit_pins
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/ci-sif-matrix.yml"
@@ -856,7 +857,10 @@ class SIFWorkflowSourceTests(unittest.TestCase):
         # Act
         actual = {
             name: hashlib.sha256(
-                (ROOT / ".github/workflows" / name).read_bytes()
+                # The commit-pin successor is reverted (test_actions_by_commit.py).
+                revert_commit_pins(
+                    (ROOT / ".github/workflows" / name).read_bytes().decode()
+                ).encode()
             ).hexdigest()
             for name in expected
         }

@@ -64,7 +64,7 @@ def test_stats_proof_runs_after_build_and_before_cleanup_and_upload(steps, proof
     upload = next(
         i
         for i, row in enumerate(steps)
-        if row.get("uses") == "actions/upload-artifact@v4"
+        if str(row.get("uses")).split("@")[0] == "actions/upload-artifact"
     )
     # Act
     position = steps.index(proof)

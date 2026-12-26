@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from _commit_pins_successor import revert_commit_pins
 
 ROOT = Path(__file__).parents[1]
 WORKFLOW = ROOT / '.github/workflows/hub-codeql-security-analysis.yml'
@@ -20,7 +21,7 @@ def sources():
         'e09081aa51ef15a2d9c4127ec784479e44f79512201652897ac3246cd404eb07'
     ):
         raise ValueError('Whole original CodeQL Git body changed')
-    return yaml.safe_load(raw), yaml.safe_load(WORKFLOW.read_text())
+    return yaml.safe_load(raw), yaml.safe_load(revert_commit_pins(WORKFLOW.read_text()))
 
 
 def test_complete_original_codeql_payload_and_job_fields_are_preserved():

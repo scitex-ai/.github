@@ -12,6 +12,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from _commit_pins_successor import revert_commit_pins
 import _host_set_successor as successor
 import pytest
 import test_leaf_release_contract as leaf
@@ -323,7 +324,7 @@ catch (e) { console.log(e.message); }
 ])
 def test_successor_reverts_to_the_exact_pre_host_set_workflow(name, revert):
     # Arrange
-    current = (ROOT / ".github/workflows" / name).read_text()
+    current = revert_commit_pins((ROOT / ".github/workflows" / name).read_text())
     # Act
     original = revert(current)
     # Assert

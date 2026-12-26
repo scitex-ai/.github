@@ -411,7 +411,7 @@ jobs:
         run: |
           echo '::error::Organization membership admission was not confirmed.'
           exit 1
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Ensure Rust fd for audit discovery
         shell: bash
         run: |
@@ -466,7 +466,7 @@ jobs:
         env:
           PRE_TEST_COMMAND: ${{ inputs.pre_test_command }}
         run: bash -euo pipefail -c "$PRE_TEST_COMMAND"
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           # Each job starts empty: no restored archive references or shared writes.
           enable-cache: false
@@ -939,7 +939,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: always() && matrix.python-version == '3.12'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml

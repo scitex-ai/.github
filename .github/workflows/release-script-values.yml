@@ -48,4 +48,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: scitex-ai/.github/.github/actions/release-script-values@main
+      - uses: scitex-ai/.github/.github/actions/release-script-values@65e5a18cd5551c7d83f07db260d4998ca9c59012 # main of 26 Dec 2026

@@ -28,9 +28,9 @@ jobs:
       run: |
         test "$GITHUB_REPOSITORY" = "$EXPECTED_REPOSITORY"
     - name: Use a job-owned HOME, never the runner account's
-      uses: scitex-ai/.github/.github/actions/job-home@main
-    - uses: actions/checkout@v4
-    - uses: astral-sh/setup-uv@v7
+      uses: scitex-ai/.github/.github/actions/job-home@65e5a18cd5551c7d83f07db260d4998ca9c59012 # main of 26 Dec 2026
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       with:
         cache-dependency-glob: pyproject.toml
     - name: Install with NO extras
